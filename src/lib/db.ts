@@ -8,14 +8,21 @@ declare global {
 
 const connectionString =
   process.env.DATABASE_URL || 'postgresql://postgres:12345678@localhost:5432/autobot';
+const isLocalDb =
+  connectionString.includes('localhost') || connectionString.includes('127.0.0.1');
+const useSsl =
+  process.env.DB_SSL !== undefined
+    ? process.env.DB_SSL.toLowerCase() === 'true'
+    : !isLocalDb;
 
 export const pool =
   global.__dbPool ||
   new Pool({
     connectionString,
-    max: 15,
+    ssl: useSsl ? { rejectUnauthorized: false } : false,
+    max: process.env.NODE_ENV === 'production' ? 5 : 15,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 5000,
+    connectionTimeoutMillis: 10000,
   });
 
 if (process.env.NODE_ENV !== 'production') {
