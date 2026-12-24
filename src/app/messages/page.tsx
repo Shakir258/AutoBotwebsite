@@ -7,6 +7,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { Pagination } from '@/components/ui/Pagination';
 import { api, ApiError } from '@/lib/api';
 import { Message, MessageChannel, MessageTemplate } from '@/types/message';
 import { Contact } from '@/types/contact';
@@ -38,6 +39,8 @@ export default function MessagesPage() {
   // Filters
   const [filterChannel, setFilterChannel] = useState<'ALL' | 'EMAIL' | 'WHATSAPP'>('ALL');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
 
   // Schedule Modal
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
@@ -74,6 +77,12 @@ export default function MessagesPage() {
   useEffect(() => {
     fetchMessagesAndDependencies();
   }, [fetchMessagesAndDependencies]);
+
+  const totalPages = Math.max(1, Math.ceil(messages.length / pageSize));
+  const paginatedMessages = useMemo(
+    () => messages.slice(page * pageSize, (page + 1) * pageSize),
+    [messages, page, pageSize]
+  );
 
   // Handle template selection in schedule modal
   const handleTemplateSelection = (tmplId: string, channel: MessageChannel, contactId: number | '') => {
@@ -247,7 +256,7 @@ export default function MessagesPage() {
                     </td>
                   </tr>
                 ) : (
-                  messages.map((msg) => (
+                  paginatedMessages.map((msg) => (
                     <tr key={msg.id} className="hover:bg-white/[0.02] transition-colors">
                       {/* Contact */}
                       <td className="py-4 px-4 font-semibold">
@@ -340,6 +349,23 @@ export default function MessagesPage() {
             </table>
           </div>
         </Card>
+
+        {!isLoading && messages.length > 0 && (
+          <Pagination
+            page={page}
+            size={pageSize}
+            totalElements={messages.length}
+            totalPages={totalPages}
+            onPageChange={(nextPage) => setPage(nextPage)}
+            onSizeChange={(nextSize) => {
+              setPageSize(nextSize);
+              setPage(0);
+            }}
+            sizeOptions={[10, 20, 50, 100]}
+            itemLabel="messages"
+            isLoading={isLoading}
+          />
+        )}
       </div>
 
       {/* Schedule Form Modal */}

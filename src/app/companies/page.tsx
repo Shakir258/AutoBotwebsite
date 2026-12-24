@@ -6,6 +6,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Pagination } from '@/components/ui/Pagination';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/utils';
 import {
@@ -35,6 +36,8 @@ export default function CompaniesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
 
   const fetchCompanies = useCallback(async () => {
     setIsLoading(true);
@@ -64,6 +67,12 @@ export default function CompaniesPage() {
     );
   }, [companies, search]);
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const paginatedCompanies = useMemo(
+    () => filtered.slice(page * pageSize, (page + 1) * pageSize),
+    [filtered, page, pageSize]
+  );
+
   return (
     <AppLayout
       title="Company Master Directory"
@@ -88,7 +97,10 @@ export default function CompaniesPage() {
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(0);
+              }}
               placeholder="Search company name, normalized key, location..."
               className="w-full pl-9 pr-4 py-2 rounded-xl bg-[#0f172a] border border-white/10 text-sm text-[#f8fafc] placeholder-[#64748b] focus:outline-none focus:border-[#3b82f6]"
             />
@@ -132,7 +144,7 @@ export default function CompaniesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {filtered.map((c) => (
+                  {paginatedCompanies.map((c) => (
                     <tr key={c.id} className="hover:bg-white/[0.02] transition-colors">
                       <td className="px-4 py-3 font-semibold text-[#f8fafc]">
                         <Link
@@ -193,6 +205,23 @@ export default function CompaniesPage() {
             </div>
           )}
         </Card>
+
+        {!isLoading && filtered.length > 0 && (
+          <Pagination
+            page={page}
+            size={pageSize}
+            totalElements={filtered.length}
+            totalPages={totalPages}
+            onPageChange={(nextPage) => setPage(nextPage)}
+            onSizeChange={(nextSize) => {
+              setPageSize(nextSize);
+              setPage(0);
+            }}
+            sizeOptions={[10, 20, 50, 100]}
+            itemLabel="companies"
+            isLoading={isLoading}
+          />
+        )}
       </div>
     </AppLayout>
   );

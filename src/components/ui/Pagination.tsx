@@ -1,0 +1,169 @@
+'use client';
+
+import React from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Button } from './Button';
+
+export interface PaginationProps {
+  page: number; // 0-indexed
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  onPageChange: (nextPage: number) => void;
+  onSizeChange?: (nextSize: number) => void;
+  sizeOptions?: number[];
+  itemLabel?: string;
+  isLoading?: boolean;
+  scrollToTop?: boolean;
+}
+
+export function Pagination({
+  page,
+  size,
+  totalElements,
+  totalPages,
+  onPageChange,
+  onSizeChange,
+  sizeOptions = [10, 20, 50, 100],
+  itemLabel = 'items',
+  isLoading = false,
+  scrollToTop = true,
+}: PaginationProps) {
+  const safeTotalPages = Math.max(1, totalPages || Math.ceil(totalElements / Math.max(1, size)));
+  const safePage = Math.min(Math.max(0, page), safeTotalPages - 1);
+
+  const startItem = totalElements === 0 ? 0 : safePage * size + 1;
+  const endItem = totalElements === 0 ? 0 : Math.min(totalElements, (safePage + 1) * size);
+
+  const startPage = Math.max(0, safePage - 2);
+  const endPage = Math.min(safeTotalPages - 1, safePage + 2);
+  const pageNumbers: number[] = [];
+  for (let p = startPage; p <= endPage; p++) {
+    pageNumbers.push(p);
+  }
+
+  const handleSelectPage = (next: number) => {
+    if (isLoading || next < 0 || next >= safeTotalPages || next === safePage) return;
+    onPageChange(next);
+    if (scrollToTop && typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  return (
+    <div className="w-full max-w-full pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Summary + Page Size */}
+      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs text-[#94a3b8]">
+        <span>
+          Showing <strong className="text-[#f8fafc]">{startItem}</strong>
+          {totalElements > 0 && (
+            <>
+              –<strong className="text-[#f8fafc]">{endItem}</strong>
+            </>
+          )}{' '}
+          of <strong className="text-[#f8fafc]">{totalElements}</strong> {itemLabel}
+        </span>
+
+        {onSizeChange && (
+          <label className="inline-flex items-center gap-1.5">
+            <span className="text-[11px] uppercase tracking-wide">Per page:</span>
+            <select
+              value={size}
+              disabled={isLoading}
+              onChange={(e) => {
+                const nextSize = Number(e.target.value);
+                onSizeChange(nextSize);
+                if (scrollToTop && typeof window !== 'undefined') {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
+              className="px-2 py-1 rounded-lg bg-[#0f172a] border border-white/10 text-xs text-[#f8fafc] focus:outline-none focus:border-[#3b82f6] min-h-[34px] cursor-pointer"
+            >
+              {sizeOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+
+      {/* Page Navigation Controls */}
+      {safeTotalPages > 1 && (
+        <nav
+          className="flex flex-wrap items-center justify-center gap-1.5"
+          aria-label={`${itemLabel} pagination`}
+        >
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={safePage === 0 || isLoading}
+            onClick={() => handleSelectPage(safePage - 1)}
+            className="gap-1 min-h-[38px]"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            <span>Prev</span>
+          </Button>
+
+          {startPage > 0 && (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={isLoading}
+                onClick={() => handleSelectPage(0)}
+                className="min-h-[38px] min-w-[38px]"
+              >
+                1
+              </Button>
+              {startPage > 1 && <span className="px-1 text-[#94a3b8] text-xs">&hellip;</span>}
+            </>
+          )}
+
+          {pageNumbers.map((p) => (
+            <Button
+              key={p}
+              variant={p === safePage ? 'primary' : 'secondary'}
+              size="sm"
+              disabled={isLoading}
+              onClick={() => handleSelectPage(p)}
+              className="min-h-[38px] min-w-[38px]"
+              aria-current={p === safePage ? 'page' : undefined}
+            >
+              {p + 1}
+            </Button>
+          ))}
+
+          {endPage < safeTotalPages - 1 && (
+            <>
+              {endPage < safeTotalPages - 2 && (
+                <span className="px-1 text-[#94a3b8] text-xs">&hellip;</span>
+              )}
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={isLoading}
+                onClick={() => handleSelectPage(safeTotalPages - 1)}
+                className="min-h-[38px] min-w-[38px]"
+              >
+                {safeTotalPages}
+              </Button>
+            </>
+          )}
+
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={safePage >= safeTotalPages - 1 || isLoading}
+            onClick={() => handleSelectPage(safePage + 1)}
+            className="gap-1 min-h-[38px]"
+          >
+            <span>Next</span>
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+        </nav>
+      )}
+    </div>
+  );
+}

@@ -8,6 +8,7 @@ import { JobFilters, FilterState } from '@/components/jobs/JobFilters';
 import { JobCardSkeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Button } from '@/components/ui/Button';
+import { Pagination } from '@/components/ui/Pagination';
 import { api, ApiError } from '@/lib/api';
 import { Job } from '@/types/job';
 import {
@@ -33,7 +34,8 @@ export default function JobsPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [page, setPage] = useState(0);
-  const pageSize = 30;
+  const [pageSize, setPageSize] = useState(24);
+  const [totalJobs, setTotalJobs] = useState(0);
 
   const [filters, setFilters] = useState<FilterState>({
     search: '',
@@ -47,8 +49,26 @@ export default function JobsPage() {
     setIsLoading(true);
     setErrorMsg(null);
     try {
-      const data = await api.getJobs(page, pageSize);
-      setJobs(data);
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(pageSize),
+        sortBy: filters.sortBy,
+      });
+      if (filters.search.trim()) params.append('search', filters.search.trim());
+      if (filters.platform !== 'ALL') params.append('platform', filters.platform);
+      if (filters.status !== 'ALL') params.append('status', filters.status);
+      if (filters.relevance !== 'ALL') params.append('relevance', filters.relevance);
+
+      const res = await fetch(`/api/jobs?${params.toString()}`, { credentials: 'include' });
+      if (res.status === 401) {
+        window.location.href = '/login?next=/jobs';
+        return;
+      }
+      if (!res.ok) throw new Error('Failed to load jobs');
+      const totalHeader = Number(res.headers.get('X-Total-Count') || 0);
+      const data = await res.json();
+      setJobs(Array.isArray(data) ? data : []);
+      setTotalJobs(totalHeader || (Array.isArray(data) ? data.length : 0));
     } catch (err: unknown) {
       if (err instanceof ApiError && err.isBackendOffline) {
         setErrorMsg('The PostgreSQL database is offline. Verify PostgreSQL is running on port 5432.');
@@ -58,7 +78,7 @@ export default function JobsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [page]);
+  }, [page, pageSize, filters]);
 
   useEffect(() => {
     fetchJobs();
@@ -292,34 +312,21 @@ export default function JobsPage() {
           />
         )}
 
-        {/* Pagination Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-white/10">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setPage((p) => Math.max(0, p - 1))}
-            disabled={page === 0 || isLoading}
-            className="gap-1"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            <span>Previous</span>
-          </Button>
-
-          <span className="text-xs text-[#94a3b8]">
-            Page {page + 1}
-          </span>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setPage((p) => p + 1)}
-            disabled={jobs.length < pageSize || isLoading}
-            className="gap-1"
-          >
-            <span>Next</span>
-            <ChevronRight className="w-4 h-4" />
-          </Button>
-        </div>
+        {/* Reusable Mobile-Responsive Pagination */}
+        <Pagination
+          page={page}
+          size={pageSize}
+          totalElements={totalJobs}
+          totalPages={Math.max(1, Math.ceil(totalJobs / pageSize))}
+          onPageChange={(nextPage) => setPage(nextPage)}
+          onSizeChange={(nextSize) => {
+            setPageSize(nextSize);
+            setPage(0);
+          }}
+          sizeOptions={[12, 24, 30, 60]}
+          itemLabel="jobs"
+          isLoading={isLoading}
+        />
       </div>
     </AppLayout>
   );

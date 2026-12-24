@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { Pagination } from '@/components/ui/Pagination';
 import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { Contact } from '@/types/contact';
@@ -35,8 +37,6 @@ import {
   Send,
   Check,
   Circle,
-  ChevronLeft,
-  ChevronRight,
   UserX,
   Copy,
 } from 'lucide-react';
@@ -98,22 +98,45 @@ function resolveVars(
     .replace(/\$\{\{RESUME_LINK\}\}/gi, resumeTitle || 'Resume available upon request');
 }
 
-export default function ContactsPage() {
+function ContactsPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { success, error } = useToast();
+
+  const initialFilter = (['all', 'pending', 'email_sent', 'whatsapp_sent', 'ignored'].includes(
+    (searchParams.get('filter') || '').toLowerCase()
+  )
+    ? (searchParams.get('filter') || 'all').toLowerCase()
+    : 'all') as 'all' | 'pending' | 'email_sent' | 'whatsapp_sent' | 'ignored';
+  const initialSearch = searchParams.get('search') || '';
+  const initialPage = Math.max(0, parseInt(searchParams.get('page') || '0', 10) || 0);
+  const rawSize = parseInt(searchParams.get('size') || '20', 10) || 20;
+  const initialSize = [10, 20, 50, 100].includes(rawSize) ? rawSize : 20;
 
   const [items, setItems] = useState<OutreachItem[]>([]);
   const [counts, setCounts] = useState({ total: 0, pending: 0, emailSent: 0, whatsappSent: 0, ignored: 0 });
-  const [pagination, setPagination] = useState({ page: 0, size: 20, totalElements: 0, totalPages: 1, numberOfElements: 0 });
+  const [pagination, setPagination] = useState({ page: initialPage, size: initialSize, totalElements: 0, totalPages: 1, numberOfElements: 0 });
   const [activeEmailTemplate, setActiveEmailTemplate] = useState<MessageTemplate | null>(null);
   const [activeWhatsappTemplate, setActiveWhatsappTemplate] = useState<MessageTemplate | null>(null);
   const [activeResume, setActiveResume] = useState<{ id: number; title: string; fileType: string; isDefault: boolean } | null>(null);
   const [candidateProfile, setCandidateProfile] = useState<any>(null);
 
-  const [activeFilter, setActiveFilter] = useState<'all' | 'pending' | 'email_sent' | 'whatsapp_sent' | 'ignored'>('all');
-  const [searchInput, setSearchInput] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [page, setPage] = useState(0);
-  const pageSize = 20;
+  const [activeFilter, setActiveFilter] = useState<'all' | 'pending' | 'email_sent' | 'whatsapp_sent' | 'ignored'>(initialFilter);
+  const [searchInput, setSearchInput] = useState(initialSearch);
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
+  const [page, setPage] = useState(initialPage);
+  const [pageSize, setPageSize] = useState(initialSize);
+
+  // Sync URL query params so refresh / Back preserves page, size, filter, and search
+  useEffect(() => {
+    const qs = new URLSearchParams();
+    if (activeFilter !== 'all') qs.set('filter', activeFilter);
+    if (searchQuery) qs.set('search', searchQuery);
+    if (page > 0) qs.set('page', String(page));
+    if (pageSize !== 20) qs.set('size', String(pageSize));
+    const queryStr = qs.toString();
+    router.replace(queryStr ? `/contacts?${queryStr}` : '/contacts', { scroll: false });
+  }, [activeFilter, searchQuery, page, pageSize, router]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -158,7 +181,7 @@ export default function ContactsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [activeFilter, searchQuery, page]);
+  }, [activeFilter, searchQuery, page, pageSize]);
 
   useEffect(() => {
     fetchOutreach();
@@ -681,73 +704,21 @@ export default function ContactsPage() {
               );
             })}
 
-            {/* Pagination Controls matching AutoBot */}
-            {pagination.totalPages > 1 && (
-              <nav className="flex justify-center items-center gap-2 pt-4 flex-wrap" aria-label="Contacts pagination">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={pagination.page === 0}
-                  onClick={() => setPage((p) => Math.max(0, p - 1))}
-                  className="gap-1"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  <span>Prev</span>
-                </Button>
-
-                {startPage > 0 && (
-                  <>
-                    <Button variant="secondary" size="sm" onClick={() => setPage(0)}>1</Button>
-                    {startPage > 1 && <span className="text-[#94a3b8]">&hellip;</span>}
-                  </>
-                )}
-
-                {pageNumbers.map((p) => (
-                  <Button
-                    key={p}
-                    variant={p === pagination.page ? 'primary' : 'secondary'}
-                    size="sm"
-                    onClick={() => setPage(p)}
-                  >
-                    {p + 1}
-                  </Button>
-                ))}
-
-                {endPage < pagination.totalPages - 1 && (
-                  <>
-                    {endPage < pagination.totalPages - 2 && <span className="text-[#94a3b8]">&hellip;</span>}
-                    <Button variant="secondary" size="sm" onClick={() => setPage(pagination.totalPages - 1)}>
-                      {pagination.totalPages}
-                    </Button>
-                  </>
-                )}
-
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={pagination.page >= pagination.totalPages - 1}
-                  onClick={() => setPage((p) => p + 1)}
-                  className="gap-1"
-                >
-                  <span>Next</span>
-                  <ChevronRight className="w-4 h-4" />
-                </Button>
-              </nav>
-            )}
-
-            {pagination.totalElements > 0 && (
-              <div className="text-center text-xs text-[#94a3b8]">
-                Showing{' '}
-                <strong className="text-[#f8fafc]">
-                  {pagination.numberOfElements > 0 ? pagination.page * pagination.size + 1 : 0}
-                </strong>
-                –
-                <strong className="text-[#f8fafc]">
-                  {pagination.page * pagination.size + pagination.numberOfElements}
-                </strong>{' '}
-                of <strong className="text-[#f8fafc]">{pagination.totalElements}</strong> recruiters
-              </div>
-            )}
+            {/* Reusable Mobile-Responsive Pagination */}
+            <Pagination
+              page={pagination.page}
+              size={pagination.size}
+              totalElements={pagination.totalElements}
+              totalPages={pagination.totalPages}
+              onPageChange={(nextPage) => setPage(nextPage)}
+              onSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(0);
+              }}
+              sizeOptions={[10, 20, 50, 100]}
+              itemLabel="recruiters"
+              isLoading={isLoading}
+            />
           </div>
         )}
       </div>
@@ -917,5 +888,13 @@ export default function ContactsPage() {
         </form>
       </Modal>
     </AppLayout>
+  );
+}
+
+export default function ContactsPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#0f172a]" />}>
+      <ContactsPageContent />
+    </Suspense>
   );
 }

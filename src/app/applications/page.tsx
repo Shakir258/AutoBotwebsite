@@ -7,6 +7,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Pagination } from '@/components/ui/Pagination';
 import { JobCardSkeleton } from '@/components/ui/Skeleton';
 import { ApplyModal } from '@/components/jobs/ApplyModal';
 import { api, ApiError } from '@/lib/api';
@@ -34,6 +35,8 @@ export default function ApplicationsPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL_APPS');
   const [selectedJobForApply, setSelectedJobForApply] = useState<Job | null>(null);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
 
   const fetchApplications = useCallback(async () => {
     setIsLoading(true);
@@ -77,6 +80,12 @@ export default function ApplicationsPage() {
       return job.status === selectedStatus;
     });
   }, [jobs, selectedStatus]);
+
+  const totalPages = Math.max(1, Math.ceil(applicationJobs.length / pageSize));
+  const paginatedApps = useMemo(
+    () => applicationJobs.slice(page * pageSize, (page + 1) * pageSize),
+    [applicationJobs, page, pageSize]
+  );
 
   // Status counts
   const counts = useMemo(() => {
@@ -197,7 +206,7 @@ export default function ApplicationsPage() {
           </div>
         ) : applicationJobs.length > 0 ? (
           <div className="space-y-3">
-            {applicationJobs.map((job) => {
+            {paginatedApps.map((job) => {
               const statusBadge = getJobStatusBadge(job.status);
               return (
                 <Card
@@ -270,6 +279,20 @@ export default function ApplicationsPage() {
                 </Card>
               );
             })}
+            <Pagination
+              page={page}
+              size={pageSize}
+              totalElements={applicationJobs.length}
+              totalPages={totalPages}
+              onPageChange={(nextPage) => setPage(nextPage)}
+              onSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(0);
+              }}
+              sizeOptions={[10, 20, 50, 100]}
+              itemLabel="applications"
+              isLoading={isLoading}
+            />
           </div>
         ) : (
           <EmptyState

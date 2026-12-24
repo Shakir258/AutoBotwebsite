@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { Pagination } from '@/components/ui/Pagination';
 import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/utils';
@@ -24,6 +25,10 @@ export default function AutomationPage() {
   const [section, setSection] = useState<'runs' | 'sync'>('runs');
   const [runs, setRuns] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [runsPage, setRunsPage] = useState(0);
+  const [runsSize, setRunsSize] = useState(10);
+  const [auditPage, setAuditPage] = useState(0);
+  const [auditSize, setAuditSize] = useState(10);
   const [isLoading, setIsLoading] = useState(true);
 
   const [copiedKey, setCopiedKey] = useState(false);
@@ -40,7 +45,7 @@ export default function AutomationPage() {
   const fetchRuns = useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await api.getAutomationRuns(30);
+      const data = await api.getAutomationRuns(100);
       setRuns(data.runs || []);
       setAuditLogs(data.auditLogs || []);
     } catch (err: unknown) {
@@ -204,7 +209,7 @@ console.log(await res.json());`;
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
-                    {runs.map((r) => (
+                    {runs.slice(runsPage * runsSize, (runsPage + 1) * runsSize).map((r) => (
                       <tr key={r.id} className="hover:bg-white/[0.02]">
                         <td className="px-4 py-2.5 font-semibold text-[#f8fafc]">#{r.id}</td>
                         <td className="px-4 py-2.5 text-xs text-[#cbd5e1]">{r.type}</td>
@@ -237,6 +242,21 @@ console.log(await res.json());`;
                   </tbody>
                 </table>
               </div>
+              <Pagination
+                page={runsPage}
+                size={runsSize}
+                totalElements={runs.length}
+                totalPages={Math.max(1, Math.ceil(runs.length / runsSize))}
+                onPageChange={(next) => setRunsPage(next)}
+                onSizeChange={(nextSize) => {
+                  setRunsSize(nextSize);
+                  setRunsPage(0);
+                }}
+                sizeOptions={[10, 20, 50]}
+                itemLabel="runs"
+                isLoading={isLoading}
+                scrollToTop={false}
+              />
             </Card>
 
             {/* System Audit Log */}
@@ -256,7 +276,7 @@ console.log(await res.json());`;
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
-                    {auditLogs.map((al) => (
+                    {auditLogs.slice(auditPage * auditSize, (auditPage + 1) * auditSize).map((al) => (
                       <tr key={al.id} className="hover:bg-white/[0.02]">
                         <td className="px-4 py-2.5 text-xs text-[#94a3b8] whitespace-nowrap">
                           {al.timestamp ? formatDate(al.timestamp) : '-'}
@@ -281,6 +301,21 @@ console.log(await res.json());`;
                   </tbody>
                 </table>
               </div>
+              <Pagination
+                page={auditPage}
+                size={auditSize}
+                totalElements={auditLogs.length}
+                totalPages={Math.max(1, Math.ceil(auditLogs.length / auditSize))}
+                onPageChange={(next) => setAuditPage(next)}
+                onSizeChange={(nextSize) => {
+                  setAuditSize(nextSize);
+                  setAuditPage(0);
+                }}
+                sizeOptions={[10, 20, 50]}
+                itemLabel="audit logs"
+                isLoading={isLoading}
+                scrollToTop={false}
+              />
             </Card>
           </>
         ) : (
