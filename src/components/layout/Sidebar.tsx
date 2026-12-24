@@ -59,7 +59,7 @@ export function Sidebar({
   ];
 
   return (
-    <aside className="hidden lg:flex flex-col w-[260px] border-r border-white/10 bg-[#1e293b] text-[#f8fafc] shrink-0 h-screen sticky top-0 z-20">
+    <aside className="hidden lg:flex flex-col w-[260px] h-full shrink-0 border-r border-white/10 bg-[#1e293b] text-[#f8fafc] z-20">
       {/* Brand Header */}
       <div className="flex items-center gap-3 px-6 h-16 border-b border-white/10">
         <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#3b82f6] to-[#8b5cf6] flex items-center justify-center text-white shadow-lg shadow-blue-500/20">

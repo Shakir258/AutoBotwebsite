@@ -39,7 +39,7 @@ export function Header({
   };
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between gap-2 h-16 px-3 sm:px-4 md:px-8 border-b border-white/10 bg-[#0f172a]/80 backdrop-blur-md w-full max-w-full overflow-hidden">
+    <header className="shrink-0 z-30 flex items-center justify-between gap-2 h-16 px-3 sm:px-4 md:px-8 border-b border-white/10 bg-[#0f172a]/85 backdrop-blur-md w-full max-w-full overflow-hidden">
       {/* Left side: Hamburger + Page Title */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
         <button

@@ -42,12 +42,20 @@ export function Pagination({
     pageNumbers.push(p);
   }
 
+  const scrollMainToTop = () => {
+    if (!scrollToTop || typeof window === 'undefined') return;
+    const mainEl = document.querySelector('main');
+    if (mainEl) {
+      mainEl.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const handleSelectPage = (next: number) => {
     if (isLoading || next < 0 || next >= safeTotalPages || next === safePage) return;
     onPageChange(next);
-    if (scrollToTop && typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    scrollMainToTop();
   };
 
   return (
@@ -73,9 +81,7 @@ export function Pagination({
               onChange={(e) => {
                 const nextSize = Number(e.target.value);
                 onSizeChange(nextSize);
-                if (scrollToTop && typeof window !== 'undefined') {
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }
+                scrollMainToTop();
               }}
               className="px-2 py-1 rounded-lg bg-[#0f172a] border border-white/10 text-xs text-[#f8fafc] focus:outline-none focus:border-[#3b82f6] min-h-[34px] cursor-pointer"
             >
