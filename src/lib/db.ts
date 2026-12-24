@@ -1,5 +1,4 @@
 import { Pool } from 'pg';
-import { env } from '@/lib/env';
 
 // Global singleton pool for Next.js development (prevents multiple pools across hot reloads)
 declare global {
@@ -7,7 +6,8 @@ declare global {
   var __dbPool: Pool | undefined;
 }
 
-const connectionString = env.databaseUrl;
+const connectionString =
+  process.env.DATABASE_URL || 'postgresql://postgres:12345678@localhost:5432/autobot';
 
 export const pool =
   global.__dbPool ||
@@ -18,7 +18,7 @@ export const pool =
     connectionTimeoutMillis: 5000,
   });
 
-if (env.isDev) {
+if (process.env.NODE_ENV !== 'production') {
   global.__dbPool = pool;
 }
 

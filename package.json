@@ -3,14 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node scripts/with-profile.mjs dev dev",
-    "dev:prod": "node scripts/with-profile.mjs prod dev",
+    "dev": "next dev",
     "build": "next build",
-    "build:dev": "node scripts/with-profile.mjs dev build",
-    "build:prod": "node scripts/with-profile.mjs prod build",
     "start": "next start",
-    "start:dev": "node scripts/with-profile.mjs dev start",
-    "start:prod": "node scripts/with-profile.mjs prod start",
     "lint": "eslint"
   },
   "dependencies": {

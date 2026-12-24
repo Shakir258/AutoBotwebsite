@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { env } from '@/lib/env';
 import { query } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
@@ -64,7 +63,7 @@ export async function POST(request: NextRequest) {
       name: 'autobot_session',
       value: `user_${username}_${Date.now()}`,
       httpOnly: true,
-      secure: env.cookieSecure,
+      secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       maxAge: 60 * 60 * 24 * 7, // 7 days
       path: '/',

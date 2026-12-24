@@ -5,9 +5,7 @@ import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
 
-import { env } from '@/lib/env';
-
-const VALID_API_KEY = env.apiKey;
+const VALID_API_KEY = process.env.API_KEY || 'autobot_secret_sync_key_123';
 
 export async function POST(request: NextRequest) {
   try {
