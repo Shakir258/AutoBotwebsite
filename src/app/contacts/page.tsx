@@ -1,0 +1,902 @@
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
+import { AppLayout } from '@/components/layout/AppLayout';
+import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
+import { useToast } from '@/components/ui/Toast';
+import { api } from '@/lib/api';
+import { Contact } from '@/types/contact';
+import { MessageTemplate } from '@/types/message';
+import { formatDate, buildMailtoLink, buildWhatsAppLink } from '@/lib/utils';
+import {
+  Users,
+  Clock,
+  MailCheck,
+  CheckCheck,
+  EyeOff,
+  Search,
+  X,
+  FileText,
+  UserPlus,
+  Mail,
+  MessageCircle,
+  MessageSquare,
+  FileCheck,
+  Briefcase,
+  ExternalLink,
+  Calendar,
+  RefreshCw,
+  Eye,
+  RotateCcw,
+  History,
+  Send,
+  Check,
+  Circle,
+  ChevronLeft,
+  ChevronRight,
+  UserX,
+  Copy,
+} from 'lucide-react';
+
+interface OutreachItem {
+  contact: Contact;
+  ignored: boolean;
+  ignoredAt: string | null;
+  jobId: number | null;
+  postTitle: string | null;
+  postContent: string | null;
+  postUrl: string | null;
+  postDate: string | null;
+}
+
+function formatWaDigits(phone?: string | null): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, '');
+  if (!digits) return null;
+  if (digits.length === 10) return '91' + digits;
+  return digits;
+}
+
+function resolveVars(
+  text: string,
+  item: OutreachItem,
+  cp?: {
+    fullName?: string;
+    email?: string;
+    phone?: string;
+    totalExperienceYears?: string | number;
+    skills?: string;
+    linkedinProfile?: string;
+    githubUrl?: string;
+    portfolioUrl?: string;
+    currentRole?: string;
+    location?: string;
+  } | null,
+  resumeTitle?: string | null
+): string {
+  const c = item.contact;
+  const name = c.name?.trim() || 'there';
+  const company = c.company?.name || 'your company';
+  const jobTitle = item.postTitle || 'open opportunities';
+  return text
+    .replace(/\$\{\{RECRUITER_NAME\}\}|\{\{contactName\}\}|\{\{name\}\}/gi, name)
+    .replace(/\$\{\{COMPANY_NAME\}\}|\{\{companyName\}\}|\{\{company\}\}/gi, company)
+    .replace(/\$\{\{JOB_TITLE\}\}|\{\{jobTitle\}\}/gi, jobTitle)
+    .replace(/\$\{\{CANDIDATE_NAME\}\}/gi, cp?.fullName || 'Candidate')
+    .replace(/\$\{\{CANDIDATE_PHONE\}\}/gi, cp?.phone || '')
+    .replace(/\$\{\{CANDIDATE_EMAIL\}\}/gi, cp?.email || '')
+    .replace(/\$\{\{TOTAL_EXPERIENCE\}\}/gi, cp?.totalExperienceYears !== undefined && cp?.totalExperienceYears !== '' ? `${cp.totalExperienceYears} years` : '')
+    .replace(/\$\{\{CANDIDATE_SKILLS\}\}/gi, cp?.skills || '')
+    .replace(/\$\{\{LINKEDIN_URL\}\}/gi, cp?.linkedinProfile || '')
+    .replace(/\$\{\{GITHUB_URL\}\}/gi, cp?.githubUrl || '')
+    .replace(/\$\{\{PORTFOLIO_URL\}\}/gi, cp?.portfolioUrl || '')
+    .replace(/\$\{\{CURRENT_ROLE\}\}/gi, cp?.currentRole || '')
+    .replace(/\$\{\{LOCATION\}\}/gi, cp?.location || '')
+    .replace(/\$\{\{RESUME_LINK\}\}/gi, resumeTitle || 'Resume available upon request');
+}
+
+export default function ContactsPage() {
+  const { success, error } = useToast();
+
+  const [items, setItems] = useState<OutreachItem[]>([]);
+  const [counts, setCounts] = useState({ total: 0, pending: 0, emailSent: 0, whatsappSent: 0, ignored: 0 });
+  const [pagination, setPagination] = useState({ page: 0, size: 20, totalElements: 0, totalPages: 1, numberOfElements: 0 });
+  const [activeEmailTemplate, setActiveEmailTemplate] = useState<MessageTemplate | null>(null);
+  const [activeWhatsappTemplate, setActiveWhatsappTemplate] = useState<MessageTemplate | null>(null);
+  const [activeResume, setActiveResume] = useState<{ id: number; title: string; fileType: string; isDefault: boolean } | null>(null);
+  const [candidateProfile, setCandidateProfile] = useState<any>(null);
+
+  const [activeFilter, setActiveFilter] = useState<'all' | 'pending' | 'email_sent' | 'whatsapp_sent' | 'ignored'>('all');
+  const [searchInput, setSearchInput] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(0);
+  const pageSize = 20;
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Modals
+  const [postModalItem, setPostModalItem] = useState<OutreachItem | null>(null);
+  const [previewItem, setPreviewItem] = useState<OutreachItem | null>(null);
+  const [previewTab, setPreviewTab] = useState<'EMAIL' | 'WHATSAPP'>('EMAIL');
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isSavingContact, setIsSavingContact] = useState(false);
+  const [newContact, setNewContact] = useState({
+    name: '',
+    companyName: '',
+    designation: '',
+    email: '',
+    phone: '',
+    linkedinUrl: '',
+    doNotContact: false,
+  });
+
+  const fetchOutreach = useCallback(async () => {
+    setIsLoading(true);
+    setErrorMsg(null);
+    try {
+      const data = await api.getContactsOutreach({
+        filter: activeFilter,
+        search: searchQuery,
+        page,
+        size: pageSize,
+      });
+      setItems(data.items || []);
+      setCounts(data.counts || { total: 0, pending: 0, emailSent: 0, whatsappSent: 0, ignored: 0 });
+      setPagination(data.pagination || { page: 0, size: pageSize, totalElements: 0, totalPages: 1, numberOfElements: 0 });
+      setActiveEmailTemplate(data.activeEmailTemplate || null);
+      setActiveWhatsappTemplate(data.activeWhatsappTemplate || null);
+      setActiveResume(data.activeResume || null);
+      setCandidateProfile(data.candidateProfile || null);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to load recruiter outreach directory');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [activeFilter, searchQuery, page]);
+
+  useEffect(() => {
+    fetchOutreach();
+  }, [fetchOutreach]);
+
+  const handleFilterChange = (f: typeof activeFilter) => {
+    setActiveFilter(f);
+    setPage(0);
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSearchQuery(searchInput.trim());
+    setPage(0);
+  };
+
+  const handleClearSearch = () => {
+    setSearchInput('');
+    setSearchQuery('');
+    setPage(0);
+  };
+
+  const getEmailData = (item: OutreachItem) => {
+    const rawSub =
+      activeEmailTemplate?.subject ||
+      'Reaching out regarding open opportunities at ${{COMPANY_NAME}}';
+    const rawBody =
+      activeEmailTemplate?.body ||
+      'Hi ${{RECRUITER_NAME}},\n\nI hope you are doing well!\n\nI came across your profile and would love to explore opportunities at ${{COMPANY_NAME}}.\n\nBest regards,\nCandidate';
+    const subject = resolveVars(rawSub, item, candidateProfile, activeResume?.title);
+    const body = resolveVars(rawBody, item, candidateProfile, activeResume?.title);
+    const email = item.contact.email?.trim() || '';
+    const mailtoUrl = email && email !== '-' ? buildMailtoLink(email, subject, body) : '';
+    return { subject, body, mailtoUrl, email };
+  };
+
+  const getWhatsappData = (item: OutreachItem) => {
+    const rawBody =
+      activeWhatsappTemplate?.body ||
+      'Hi ${{RECRUITER_NAME}}, I noticed open roles at ${{COMPANY_NAME}} and would love to connect.';
+    const body = resolveVars(rawBody, item, candidateProfile, activeResume?.title);
+    const phone = item.contact.phone?.trim() || '';
+    const waDigits = formatWaDigits(phone);
+    const whatsappUrl = phone && phone !== '-' ? buildWhatsAppLink(phone, body) : '';
+    return { body, whatsappUrl, phone, waDigits };
+  };
+
+  const handleToggleStatus = async (item: OutreachItem, channel: 'EMAIL' | 'WHATSAPP') => {
+    const currentSent = channel === 'EMAIL' ? item.contact.emailSent : item.contact.whatsappSent;
+    const nextSent = !currentSent;
+    try {
+      await api.updateContactStatus(item.contact.id, channel, nextSent);
+      success(
+        `${channel === 'EMAIL' ? 'Email' : 'WhatsApp'} Updated`,
+        `${item.contact.name} marked as ${nextSent ? 'SENT' : 'NOT SENT'}`
+      );
+      fetchOutreach();
+    } catch (err: unknown) {
+      error('Update Failed', err instanceof Error ? err.message : 'Could not update outreach status');
+    }
+  };
+
+  const handleToggleIgnore = async (item: OutreachItem) => {
+    const nextIgnored = !item.ignored;
+    try {
+      await api.toggleContactIgnore(item.contact.id, nextIgnored);
+      success(
+        nextIgnored ? 'Moved to Ignored' : 'Restored',
+        `${item.contact.name} ${nextIgnored ? 'moved to Ignored tab.' : 'restored to outreach directory.'}`
+      );
+      fetchOutreach();
+    } catch (err: unknown) {
+      error('Action Failed', err instanceof Error ? err.message : 'Could not update ignored status');
+    }
+  };
+
+  const handleCopy = (label: string, text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedField(label);
+    setTimeout(() => setCopiedField(null), 1800);
+    success('Copied', `${label} copied to clipboard`);
+  };
+
+  const handleAddContact = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newContact.name.trim()) return;
+    setIsSavingContact(true);
+    try {
+      await api.createContact(newContact);
+      success('Recruiter Added', `${newContact.name} saved to PostgreSQL.`);
+      setIsAddModalOpen(false);
+      setNewContact({
+        name: '',
+        companyName: '',
+        designation: '',
+        email: '',
+        phone: '',
+        linkedinUrl: '',
+        doNotContact: false,
+      });
+      fetchOutreach();
+    } catch (err: unknown) {
+      error('Save Failed', err instanceof Error ? err.message : 'Failed to create contact');
+    } finally {
+      setIsSavingContact(false);
+    }
+  };
+
+  // Windowed pagination matching AutoBot (±2 around current)
+  const startPage = Math.max(0, pagination.page - 2);
+  const endPage = Math.min(Math.max(0, pagination.totalPages - 1), pagination.page + 2);
+  const pageNumbers: number[] = [];
+  for (let p = startPage; p <= endPage; p++) pageNumbers.push(p);
+
+  const tabs = [
+    { key: 'all' as const, label: 'Ready for Outreach', icon: Users, count: counts.total },
+    { key: 'pending' as const, label: 'Pending', icon: Clock, count: counts.pending },
+    { key: 'email_sent' as const, label: 'Email Sent', icon: MailCheck, count: counts.emailSent },
+    { key: 'whatsapp_sent' as const, label: 'WhatsApp Sent', icon: CheckCheck, count: counts.whatsappSent },
+    { key: 'ignored' as const, label: 'Ignored', icon: EyeOff, count: counts.ignored },
+  ];
+
+  return (
+    <AppLayout
+      title="Recruiters & Contacts"
+      subtitle="Direct 1-click outreach to discovered recruiters via Email & WhatsApp with auto-resolved templates."
+      onRefresh={fetchOutreach}
+      isRefreshing={isLoading}
+    >
+      <div className="space-y-6 min-w-0 max-w-full">
+        {/* Top Page Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-bold text-[#f8fafc]">Recruiter Outreach Directory</h2>
+            <p className="text-xs text-[#94a3b8] mt-1">
+              Direct 1-click outreach to discovered recruiters via Email &amp; WhatsApp with auto-resolved templates.
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <Link href="/templates">
+              <Button variant="secondary" size="sm" className="gap-1.5">
+                <FileText className="w-4 h-4" />
+                <span>Manage Templates</span>
+              </Button>
+            </Link>
+            <Button variant="primary" size="sm" className="gap-1.5" onClick={() => setIsAddModalOpen(true)}>
+              <UserPlus className="w-4 h-4" />
+              <span>Add Recruiter</span>
+            </Button>
+          </div>
+        </div>
+
+        {/* Active Setup Summary Banner */}
+        <div
+          className="rounded-xl p-4 sm:p-5 grid grid-cols-1 md:grid-cols-3 gap-4 border border-[#3b82f6]/25"
+          style={{ background: 'linear-gradient(135deg, rgba(59,130,246,0.1), rgba(139,92,246,0.1))' }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-[#3b82f6]/20 text-[#60a5fa]">
+              <Mail className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] uppercase text-[#94a3b8] font-semibold">Active Email Template</div>
+              <div className="text-sm font-semibold text-[#f8fafc] truncate">
+                {activeEmailTemplate?.name || 'Default Outreach Template'}
+              </div>
+              <Link href="/templates" className="text-[11px] text-[#3b82f6] hover:underline">
+                Change active &rarr;
+              </Link>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-[#25d366]/20 text-[#25d366]">
+              <MessageCircle className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] uppercase text-[#94a3b8] font-semibold">Active WhatsApp Template</div>
+              <div className="text-sm font-semibold text-[#f8fafc] truncate">
+                {activeWhatsappTemplate?.name || 'Default Connect Template'}
+              </div>
+              <Link href="/templates" className="text-[11px] text-[#25d366] hover:underline">
+                Change active &rarr;
+              </Link>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-[#a855f7]/20 text-[#c084fc]">
+              <FileCheck className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] uppercase text-[#94a3b8] font-semibold">Attached Resume</div>
+              <div className="text-sm font-semibold text-[#f8fafc] truncate">
+                {activeResume?.title || 'Default Resume'}
+              </div>
+              <Link href="/settings" className="text-[11px] text-[#c084fc] hover:underline">
+                View in Settings &rarr;
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Filter Bar & Search */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex flex-wrap gap-2">
+            {tabs.map((tab) => {
+              const isActive = activeFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  onClick={() => handleFilterChange(tab.key)}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'text-white bg-[#3b82f6]/20 border-[#3b82f6]'
+                      : 'text-[#94a3b8] bg-white/5 border-white/10 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <tab.icon className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+                      isActive ? 'bg-[#3b82f6] text-white' : 'bg-white/10 text-[#cbd5e1]'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 w-full lg:w-auto lg:min-w-[340px]">
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search recruiter, company, email..."
+              className="flex-1 min-w-0 px-3.5 py-2 rounded-lg bg-[#0f172a] border border-white/10 text-sm text-[#f8fafc] placeholder-[#64748b] focus:outline-none focus:border-[#3b82f6]"
+            />
+            <Button type="submit" variant="secondary" size="sm" title="Search">
+              <Search className="w-4 h-4" />
+            </Button>
+            {(searchQuery || searchInput) && (
+              <Button type="button" variant="secondary" size="sm" onClick={handleClearSearch} title="Clear search">
+                <X className="w-4 h-4" />
+              </Button>
+            )}
+          </form>
+        </div>
+
+        {errorMsg && (
+          <div className="p-4 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-200 flex items-center justify-between text-xs">
+            <span>{errorMsg}</span>
+            <Button variant="outline" size="sm" onClick={fetchOutreach}>Retry</Button>
+          </div>
+        )}
+
+        {/* Outreach Cards List */}
+        {isLoading ? (
+          <div className="p-10 text-center text-sm text-[#94a3b8]">Loading recruiter outreach directory...</div>
+        ) : items.length === 0 ? (
+          <div className="card p-12 text-center">
+            <UserX className="w-12 h-12 text-[#64748b] mx-auto mb-3" />
+            <h3 className="text-base font-semibold text-[#f8fafc] mb-1">No Outreach Contacts Found</h3>
+            <p className="text-xs text-[#94a3b8] max-w-md mx-auto mb-5">
+              Only recruiters who have at least one verified contact method (Email or Mobile Phone) are displayed here.
+            </p>
+            <Button variant="primary" size="sm" className="gap-1.5" onClick={() => setIsAddModalOpen(true)}>
+              <UserPlus className="w-4 h-4" />
+              <span>Add New Recruiter</span>
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {items.map((item) => {
+              const c = item.contact;
+              const hasEmail = Boolean(c.email && c.email.trim() && c.email.trim() !== '-');
+              const hasPhone = Boolean(c.phone && c.phone.trim() && c.phone.trim() !== '-');
+              const emailData = getEmailData(item);
+              const waData = getWhatsappData(item);
+              const initial = (c.name || 'R').trim().charAt(0).toUpperCase();
+
+              return (
+                <div
+                  key={c.id}
+                  id={`card-${c.id}`}
+                  className="bg-[#1e293b]/70 border border-white/10 rounded-xl p-4 sm:p-5 hover:border-[#3b82f6]/40 transition-all"
+                >
+                  {/* Card Top: Recruiter Identity */}
+                  <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-4 mb-4 border-b border-white/10">
+                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                      <div
+                        className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-white shrink-0"
+                        style={{ background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)' }}
+                      >
+                        {initial}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <Link
+                            href={`/contacts/${c.id}`}
+                            className="text-base font-semibold text-[#f8fafc] hover:text-[#60a5fa] transition-colors break-words"
+                          >
+                            {c.name}
+                          </Link>
+                          {c.company?.name && (
+                            <span className="badge badge-blue">{c.company.name}</span>
+                          )}
+                          <span className={`badge ${c.doNotContact ? 'badge-red' : 'badge-green'}`}>
+                            {c.doNotContact ? 'OPTED OUT' : 'ELIGIBLE'}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-[#94a3b8]">
+                          <span className="inline-flex items-center gap-1">
+                            <Briefcase className="w-3.5 h-3.5" />
+                            {c.designation || 'Talent Acquisition'}
+                          </span>
+                          {c.linkedinUrl && (
+                            <a
+                              href={c.linkedinUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[#3b82f6] hover:underline"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              LinkedIn Profile
+                            </a>
+                          )}
+                          {item.postDate && (
+                            <span className="inline-flex items-center gap-1">
+                              <Clock className="w-3.5 h-3.5" />
+                              Posted {formatDate(item.postDate)}
+                            </span>
+                          )}
+                          {c.createdAt && (
+                            <span className="inline-flex items-center gap-1">
+                              <Calendar className="w-3.5 h-3.5" />
+                              Created {formatDate(c.createdAt)}
+                            </span>
+                          )}
+                          {c.updatedAt && (
+                            <span className="inline-flex items-center gap-1">
+                              <RefreshCw className="w-3.5 h-3.5" />
+                              Updated {formatDate(c.updatedAt)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap shrink-0">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="gap-1.5 text-xs"
+                        onClick={() => setPostModalItem(item)}
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>View Post</span>
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="gap-1.5 text-xs"
+                        onClick={() => {
+                          setPreviewItem(item);
+                          setPreviewTab(hasEmail ? 'EMAIL' : 'WHATSAPP');
+                        }}
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Preview / Copy</span>
+                      </Button>
+                      <Button
+                        variant={item.ignored ? 'primary' : 'secondary'}
+                        size="sm"
+                        className="gap-1.5 text-xs"
+                        onClick={() => handleToggleIgnore(item)}
+                      >
+                        {item.ignored ? <RotateCcw className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                        <span>{item.ignored ? 'Restore' : 'Ignore'}</span>
+                      </Button>
+                      <Link href={`/contacts/${c.id}`}>
+                        <Button variant="secondary" size="sm" title="View Full History">
+                          <History className="w-3.5 h-3.5" />
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+
+                  {/* Channels Grid: Email & WhatsApp Side-by-Side */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Email Channel */}
+                    <div
+                      className={`rounded-lg p-3.5 sm:p-4 border border-white/10 flex flex-col justify-between gap-3 ${
+                        hasEmail ? 'bg-[#0f172a]/50' : 'bg-[#0f172a]/25 opacity-50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-[#60a5fa] inline-flex items-center gap-1.5">
+                          <Mail className="w-3.5 h-3.5" />
+                          Email Outreach
+                        </span>
+                        {hasEmail && (
+                          <span className={`badge ${c.emailSent ? 'badge-green' : 'badge-gray'}`}>
+                            {c.emailSent ? 'SENT' : 'NOT SENT'}
+                          </span>
+                        )}
+                      </div>
+
+                      {hasEmail ? (
+                        <a
+                          href={emailData.mailtoUrl}
+                          className="contact-link text-sm font-medium break-all"
+                        >
+                          {emailData.email}
+                        </a>
+                      ) : (
+                        <div className="text-xs italic text-[#94a3b8]">No email address on file</div>
+                      )}
+
+                      {hasEmail && (
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <a href={emailData.mailtoUrl} className="btn btn-primary btn-sm">
+                            <Send className="w-3.5 h-3.5" />
+                            <span>Send Email</span>
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleStatus(item, 'EMAIL')}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-all cursor-pointer min-h-[34px] ${
+                              c.emailSent
+                                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'
+                                : 'bg-white/10 border-white/10 text-[#94a3b8] hover:text-white hover:bg-white/15'
+                            }`}
+                          >
+                            {c.emailSent ? <Check className="w-3.5 h-3.5" /> : <Circle className="w-3.5 h-3.5" />}
+                            <span>{c.emailSent ? 'Email Sent' : 'Mark Sent'}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* WhatsApp Channel */}
+                    <div
+                      className={`rounded-lg p-3.5 sm:p-4 border border-white/10 flex flex-col justify-between gap-3 ${
+                        hasPhone ? 'bg-[#0f172a]/50' : 'bg-[#0f172a]/25 opacity-50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-[#25d366] inline-flex items-center gap-1.5">
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          WhatsApp Outreach
+                        </span>
+                        {hasPhone && (
+                          <span className={`badge ${c.whatsappSent ? 'badge-green' : 'badge-gray'}`}>
+                            {c.whatsappSent ? 'SENT' : 'NOT SENT'}
+                          </span>
+                        )}
+                      </div>
+
+                      {hasPhone ? (
+                        <div className="text-sm font-medium text-[#f8fafc] break-all">
+                          <span>{waData.phone}</span>
+                          {waData.waDigits && (
+                            <span className="text-xs text-[#94a3b8] ml-2">(wa.me/{waData.waDigits})</span>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="text-xs italic text-[#94a3b8]">No phone number on file</div>
+                      )}
+
+                      {hasPhone && (
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <a
+                            href={waData.whatsappUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#25d366] hover:bg-[#1eb857] text-white min-h-[34px]"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            <span>Open WhatsApp</span>
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleStatus(item, 'WHATSAPP')}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-all cursor-pointer min-h-[34px] ${
+                              c.whatsappSent
+                                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'
+                                : 'bg-white/10 border-white/10 text-[#94a3b8] hover:text-white hover:bg-white/15'
+                            }`}
+                          >
+                            {c.whatsappSent ? <Check className="w-3.5 h-3.5" /> : <Circle className="w-3.5 h-3.5" />}
+                            <span>{c.whatsappSent ? 'WhatsApp Sent' : 'Mark Sent'}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Pagination Controls matching AutoBot */}
+            {pagination.totalPages > 1 && (
+              <nav className="flex justify-center items-center gap-2 pt-4 flex-wrap" aria-label="Contacts pagination">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={pagination.page === 0}
+                  onClick={() => setPage((p) => Math.max(0, p - 1))}
+                  className="gap-1"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span>Prev</span>
+                </Button>
+
+                {startPage > 0 && (
+                  <>
+                    <Button variant="secondary" size="sm" onClick={() => setPage(0)}>1</Button>
+                    {startPage > 1 && <span className="text-[#94a3b8]">&hellip;</span>}
+                  </>
+                )}
+
+                {pageNumbers.map((p) => (
+                  <Button
+                    key={p}
+                    variant={p === pagination.page ? 'primary' : 'secondary'}
+                    size="sm"
+                    onClick={() => setPage(p)}
+                  >
+                    {p + 1}
+                  </Button>
+                ))}
+
+                {endPage < pagination.totalPages - 1 && (
+                  <>
+                    {endPage < pagination.totalPages - 2 && <span className="text-[#94a3b8]">&hellip;</span>}
+                    <Button variant="secondary" size="sm" onClick={() => setPage(pagination.totalPages - 1)}>
+                      {pagination.totalPages}
+                    </Button>
+                  </>
+                )}
+
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={pagination.page >= pagination.totalPages - 1}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="gap-1"
+                >
+                  <span>Next</span>
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              </nav>
+            )}
+
+            {pagination.totalElements > 0 && (
+              <div className="text-center text-xs text-[#94a3b8]">
+                Showing{' '}
+                <strong className="text-[#f8fafc]">
+                  {pagination.numberOfElements > 0 ? pagination.page * pagination.size + 1 : 0}
+                </strong>
+                –
+                <strong className="text-[#f8fafc]">
+                  {pagination.page * pagination.size + pagination.numberOfElements}
+                </strong>{' '}
+                of <strong className="text-[#f8fafc]">{pagination.totalElements}</strong> recruiters
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Post Details Modal */}
+      <Modal
+        isOpen={Boolean(postModalItem)}
+        onClose={() => setPostModalItem(null)}
+        title={postModalItem?.postTitle || `Post Details — ${postModalItem?.contact.name || ''}`}
+      >
+        {postModalItem && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-3 text-xs text-[#94a3b8] pb-3 border-b border-white/10">
+              {postModalItem.contact.company?.name && <span>Company: <strong className="text-[#f8fafc]">{postModalItem.contact.company.name}</strong></span>}
+              {postModalItem.postDate && <span>Posted: <strong className="text-[#f8fafc]">{formatDate(postModalItem.postDate)}</strong></span>}
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-[#94a3b8] uppercase mb-1.5">Actual Post Content</label>
+              <div className="whitespace-pre-wrap bg-[#0f172a]/70 border border-white/10 rounded-lg p-3.5 text-xs leading-relaxed max-h-80 overflow-y-auto text-[#f8fafc]">
+                {postModalItem.postContent || 'No linked job post content found for this recruiter.'}
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-3 border-t border-white/10 flex-wrap">
+              <div className="flex items-center gap-2">
+                {postModalItem.postUrl && (
+                  <a href={postModalItem.postUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Open Original Post</span>
+                  </a>
+                )}
+                {postModalItem.jobId && (
+                  <Link href={`/jobs/${postModalItem.jobId}`}>
+                    <Button variant="secondary" size="sm" className="gap-1.5">
+                      <Briefcase className="w-3.5 h-3.5" />
+                      <span>View Job Record</span>
+                    </Button>
+                  </Link>
+                )}
+              </div>
+              <Button variant="secondary" size="sm" onClick={() => setPostModalItem(null)}>Close</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Preview / Copy Modal */}
+      <Modal
+        isOpen={Boolean(previewItem)}
+        onClose={() => setPreviewItem(null)}
+        title={`Outreach Message Preview — ${previewItem?.contact.name || ''}`}
+      >
+        {previewItem && (() => {
+          const emailData = getEmailData(previewItem);
+          const waData = getWhatsappData(previewItem);
+          return (
+            <div className="space-y-4">
+              <div className="flex gap-2 border-b border-white/10 pb-2">
+                <Button
+                  variant={previewTab === 'EMAIL' ? 'primary' : 'secondary'}
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => setPreviewTab('EMAIL')}
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>Email Content</span>
+                </Button>
+                <Button
+                  variant={previewTab === 'WHATSAPP' ? 'primary' : 'secondary'}
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => setPreviewTab('WHATSAPP')}
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>WhatsApp Content</span>
+                </Button>
+              </div>
+
+              {previewTab === 'EMAIL' ? (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#94a3b8] mb-1">RECIPIENT EMAIL</label>
+                    <input readOnly value={emailData.email || '-'} className="w-full px-3 py-2 rounded-lg bg-[#0f172a] border border-white/10 text-xs text-[#f8fafc]" />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[11px] font-semibold text-[#94a3b8]">SUBJECT LINE</label>
+                      <button type="button" onClick={() => handleCopy('Subject', emailData.subject)} className="text-[11px] text-[#60a5fa] hover:underline inline-flex items-center gap-1 cursor-pointer">
+                        {copiedField === 'Subject' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        Copy Subject
+                      </button>
+                    </div>
+                    <input readOnly value={emailData.subject} className="w-full px-3 py-2 rounded-lg bg-[#0f172a] border border-white/10 text-xs text-[#f8fafc]" />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[11px] font-semibold text-[#94a3b8]">MESSAGE BODY</label>
+                      <button type="button" onClick={() => handleCopy('Email Body', emailData.body)} className="text-[11px] text-[#60a5fa] hover:underline inline-flex items-center gap-1 cursor-pointer">
+                        {copiedField === 'Email Body' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        Copy Body
+                      </button>
+                    </div>
+                    <textarea readOnly rows={8} value={emailData.body} className="w-full px-3 py-2 rounded-lg bg-[#0f172a] border border-white/10 text-xs text-[#f8fafc]" />
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#94a3b8] mb-1">RECIPIENT PHONE</label>
+                    <input readOnly value={waData.phone || '-'} className="w-full px-3 py-2 rounded-lg bg-[#0f172a] border border-white/10 text-xs text-[#f8fafc]" />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[11px] font-semibold text-[#94a3b8]">WHATSAPP MESSAGE</label>
+                      <button type="button" onClick={() => handleCopy('WhatsApp Body', waData.body)} className="text-[11px] text-[#25d366] hover:underline inline-flex items-center gap-1 cursor-pointer">
+                        {copiedField === 'WhatsApp Body' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        Copy Message
+                      </button>
+                    </div>
+                    <textarea readOnly rows={6} value={waData.body} className="w-full px-3 py-2 rounded-lg bg-[#0f172a] border border-white/10 text-xs text-[#f8fafc]" />
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+      </Modal>
+
+      {/* Add Recruiter Modal */}
+      <Modal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        title="Add New Recruiter"
+      >
+        <form onSubmit={handleAddContact} className="space-y-3">
+          <div>
+            <label className="block text-xs text-[#94a3b8] mb-1">Name *</label>
+            <input required value={newContact.name} onChange={(e) => setNewContact({ ...newContact, name: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#0f172a] border border-white/10 text-sm text-[#f8fafc]" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs text-[#94a3b8] mb-1">Company</label>
+              <input value={newContact.companyName} onChange={(e) => setNewContact({ ...newContact, companyName: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#0f172a] border border-white/10 text-sm text-[#f8fafc]" />
+            </div>
+            <div>
+              <label className="block text-xs text-[#94a3b8] mb-1">Designation</label>
+              <input value={newContact.designation} onChange={(e) => setNewContact({ ...newContact, designation: e.target.value })} placeholder="Talent Acquisition" className="w-full px-3 py-2 rounded-lg bg-[#0f172a] border border-white/10 text-sm text-[#f8fafc]" />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs text-[#94a3b8] mb-1">Email</label>
+              <input type="email" value={newContact.email} onChange={(e) => setNewContact({ ...newContact, email: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#0f172a] border border-white/10 text-sm text-[#f8fafc]" />
+            </div>
+            <div>
+              <label className="block text-xs text-[#94a3b8] mb-1">Phone</label>
+              <input value={newContact.phone} onChange={(e) => setNewContact({ ...newContact, phone: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#0f172a] border border-white/10 text-sm text-[#f8fafc]" />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs text-[#94a3b8] mb-1">LinkedIn URL</label>
+            <input value={newContact.linkedinUrl} onChange={(e) => setNewContact({ ...newContact, linkedinUrl: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#0f172a] border border-white/10 text-sm text-[#f8fafc]" />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setIsAddModalOpen(false)}>Cancel</Button>
+            <Button type="submit" variant="primary" size="sm" isLoading={isSavingContact}>Save Recruiter</Button>
+          </div>
+        </form>
+      </Modal>
+    </AppLayout>
+  );
+}
