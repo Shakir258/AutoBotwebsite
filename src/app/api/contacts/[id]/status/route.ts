@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { requireAuth, isAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,11 +8,29 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  const { session } = auth;
+  const admin = isAdmin(session);
+
   try {
     const { id } = await params;
     const contactId = parseInt(id, 10);
     if (isNaN(contactId)) {
       return NextResponse.json({ error: 'Invalid contact ID' }, { status: 400 });
+    }
+
+    if (!admin) {
+      const owned = await query<{ id: string }>(
+        `SELECT id FROM contacts
+         WHERE id = $1
+           AND company_id IN (SELECT company_id FROM jobs WHERE user_id = $2 AND company_id IS NOT NULL)
+         LIMIT 1`,
+        [contactId, session.userId]
+      );
+      if (owned.length === 0) {
+        return NextResponse.json({ error: 'Contact not found' }, { status: 404 });
+      }
     }
 
     const { searchParams } = new URL(request.url);

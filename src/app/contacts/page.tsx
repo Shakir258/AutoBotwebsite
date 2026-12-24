@@ -9,7 +9,7 @@ import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { Contact } from '@/types/contact';
 import { MessageTemplate } from '@/types/message';
-import { formatDate, buildMailtoLink, buildWhatsAppLink } from '@/lib/utils';
+import { formatDate, buildMailtoLink, buildWhatsAppLink, buildTelLink } from '@/lib/utils';
 import {
   Users,
   Clock,
@@ -23,6 +23,7 @@ import {
   Mail,
   MessageCircle,
   MessageSquare,
+  Phone,
   FileCheck,
   Briefcase,
   ExternalLink,
@@ -287,23 +288,23 @@ export default function ContactsPage() {
       onRefresh={fetchOutreach}
       isRefreshing={isLoading}
     >
-      <div className="space-y-6 min-w-0 max-w-full">
+      <div className="space-y-5 sm:space-y-6 min-w-0 w-full max-w-full overflow-x-hidden">
         {/* Top Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-bold text-[#f8fafc]">Recruiter Outreach Directory</h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 min-w-0">
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-bold text-[#f8fafc] break-words">Recruiter Outreach Directory</h2>
             <p className="text-xs text-[#94a3b8] mt-1">
-              Direct 1-click outreach to discovered recruiters via Email &amp; WhatsApp with auto-resolved templates.
+              Direct 1-click outreach to discovered recruiters via Email, WhatsApp &amp; Phone Call with auto-resolved templates.
             </p>
           </div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <Link href="/templates">
-              <Button variant="secondary" size="sm" className="gap-1.5">
+          <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap w-full sm:w-auto">
+            <Link href="/templates" className="flex-1 sm:flex-none">
+              <Button variant="secondary" size="sm" className="gap-1.5 w-full sm:w-auto min-h-[40px] sm:min-h-[34px]">
                 <FileText className="w-4 h-4" />
                 <span>Manage Templates</span>
               </Button>
             </Link>
-            <Button variant="primary" size="sm" className="gap-1.5" onClick={() => setIsAddModalOpen(true)}>
+            <Button variant="primary" size="sm" className="gap-1.5 flex-1 sm:flex-none w-full sm:w-auto min-h-[40px] sm:min-h-[34px]" onClick={() => setIsAddModalOpen(true)}>
               <UserPlus className="w-4 h-4" />
               <span>Add Recruiter</span>
             </Button>
@@ -362,15 +363,15 @@ export default function ContactsPage() {
         </div>
 
         {/* Filter Bar & Search */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 min-w-0">
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-0.5 px-0.5 sm:flex-wrap sm:overflow-visible max-w-full">
             {tabs.map((tab) => {
               const isActive = activeFilter === tab.key;
               return (
                 <button
                   key={tab.key}
                   onClick={() => handleFilterChange(tab.key)}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-lg text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap shrink-0 min-h-[38px] ${
                     isActive
                       ? 'text-white bg-[#3b82f6]/20 border-[#3b82f6]'
                       : 'text-[#94a3b8] bg-white/5 border-white/10 hover:text-white hover:bg-white/10'
@@ -445,27 +446,32 @@ export default function ContactsPage() {
                 <div
                   key={c.id}
                   id={`card-${c.id}`}
-                  className="bg-[#1e293b]/70 border border-white/10 rounded-xl p-4 sm:p-5 hover:border-[#3b82f6]/40 transition-all"
+                  className="bg-[#1e293b]/70 border border-white/10 rounded-xl p-3.5 sm:p-5 hover:border-[#3b82f6]/40 transition-all min-w-0 max-w-full overflow-hidden"
                 >
                   {/* Card Top: Recruiter Identity */}
-                  <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-4 mb-4 border-b border-white/10">
-                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                  <div className="flex flex-col md:flex-row md:items-start justify-between gap-3.5 sm:gap-4 pb-4 mb-4 border-b border-white/10 min-w-0">
+                    <div className="flex items-start gap-3 sm:gap-3.5 min-w-0 flex-1 max-w-full">
                       <div
-                        className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-white shrink-0"
+                        className="w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center font-bold text-white shrink-0"
                         style={{ background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)' }}
                       >
                         {initial}
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                      <div className="min-w-0 flex-1 max-w-full">
+                        <div className="flex items-center gap-2 flex-wrap mb-1 min-w-0 max-w-full">
                           <Link
                             href={`/contacts/${c.id}`}
-                            className="text-base font-semibold text-[#f8fafc] hover:text-[#60a5fa] transition-colors break-words"
+                            className="text-sm sm:text-base font-semibold text-[#f8fafc] hover:text-[#60a5fa] transition-colors break-words max-w-full"
                           >
                             {c.name}
                           </Link>
                           {c.company?.name && (
-                            <span className="badge badge-blue">{c.company.name}</span>
+                            <span
+                              title={c.company.name}
+                              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide bg-blue-500/15 text-[#3b82f6] border border-blue-500/30 max-w-full break-words whitespace-normal leading-snug"
+                            >
+                              {c.company.name}
+                            </span>
                           )}
                           <span className={`badge ${c.doNotContact ? 'badge-red' : 'badge-green'}`}>
                             {c.doNotContact ? 'OPTED OUT' : 'ELIGIBLE'}
@@ -631,31 +637,44 @@ export default function ContactsPage() {
                         <div className="text-xs italic text-[#94a3b8]">No phone number on file</div>
                       )}
 
-                      {hasPhone && (
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <a
-                            href={waData.whatsappUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#25d366] hover:bg-[#1eb857] text-white min-h-[34px]"
-                          >
-                            <MessageSquare className="w-3.5 h-3.5" />
-                            <span>Open WhatsApp</span>
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleStatus(item, 'WHATSAPP')}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-all cursor-pointer min-h-[34px] ${
-                              c.whatsappSent
-                                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'
-                                : 'bg-white/10 border-white/10 text-[#94a3b8] hover:text-white hover:bg-white/15'
-                            }`}
-                          >
-                            {c.whatsappSent ? <Check className="w-3.5 h-3.5" /> : <Circle className="w-3.5 h-3.5" />}
-                            <span>{c.whatsappSent ? 'WhatsApp Sent' : 'Mark Sent'}</span>
-                          </button>
-                        </div>
-                      )}
+                      {hasPhone && (() => {
+                        const telUrl = !c.doNotContact ? buildTelLink(waData.phone) : null;
+                        return (
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <a
+                              href={waData.whatsappUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#25d366] hover:bg-[#1eb857] text-white min-h-[40px] sm:min-h-[34px] flex-1 sm:flex-none"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              <span>Open WhatsApp</span>
+                            </a>
+                            {telUrl && (
+                              <a
+                                href={telUrl}
+                                title={`Call ${c.name} (${waData.phone})`}
+                                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#3b82f6]/15 hover:bg-[#3b82f6]/25 border border-[#3b82f6]/40 text-[#60a5fa] min-h-[40px] sm:min-h-[34px]"
+                              >
+                                <Phone className="w-3.5 h-3.5" />
+                                <span>Call</span>
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(item, 'WHATSAPP')}
+                              className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-all cursor-pointer min-h-[40px] sm:min-h-[34px] ${
+                                c.whatsappSent
+                                  ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'
+                                  : 'bg-white/10 border-white/10 text-[#94a3b8] hover:text-white hover:bg-white/15'
+                              }`}
+                            >
+                              {c.whatsappSent ? <Check className="w-3.5 h-3.5" /> : <Circle className="w-3.5 h-3.5" />}
+                              <span>{c.whatsappSent ? 'WhatsApp Sent' : 'Mark Sent'}</span>
+                            </button>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 </div>

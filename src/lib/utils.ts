@@ -247,6 +247,19 @@ export function getAutomationStatusBadge(status?: AutomationRunStatus | string):
 }
 
 /**
+ * Clean phone number and generate standard tel: dialer URI
+ */
+export function buildTelLink(phone?: string | null): string | null {
+  if (!phone) return null;
+  const trimmed = phone.trim();
+  if (!trimmed || trimmed === '-') return null;
+  const hasPlus = trimmed.startsWith('+');
+  const digits = trimmed.replace(/\D/g, '');
+  if (!digits) return null;
+  return `tel:${hasPlus ? '+' : ''}${digits}`;
+}
+
+/**
  * Clean phone number and generate official WhatsApp click-to-chat URL
  */
 export function buildWhatsAppLink(phone: string, text?: string): string {

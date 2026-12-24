@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { CONTACT_SELECT_FIELDS, JOB_SELECT_FIELDS, mapMessageRow } from '@/lib/mappers';
+import { requireAuth, isAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  const { session } = auth;
+  const admin = isAdmin(session);
+
   try {
     const body = await request.json();
     const contactId = Number(body.contactId);
@@ -15,10 +21,32 @@ export async function POST(request: NextRequest) {
       body.messageBody ||
       body.message ||
       `Hello! I noticed your open role and would love to connect regarding my application.`;
-    const scheduledAt = body.scheduledAt ? new Date(body.scheduledAt) : new Date(Date.now() + 15 * 60 * 1000); // 15 mins default
+    const scheduledAt = body.scheduledAt ? new Date(body.scheduledAt) : new Date(Date.now() + 15 * 60 * 1000);
 
     if (!contactId || isNaN(contactId)) {
       return NextResponse.json({ error: 'Valid contact ID is required' }, { status: 400 });
+    }
+
+    if (!admin) {
+      const owned = await query<{ id: string }>(
+        `SELECT id FROM contacts
+         WHERE id = $1
+           AND company_id IN (SELECT company_id FROM jobs WHERE user_id = $2 AND company_id IS NOT NULL)
+         LIMIT 1`,
+        [contactId, session.userId]
+      );
+      if (owned.length === 0) {
+        return NextResponse.json({ error: 'Contact not found' }, { status: 404 });
+      }
+      if (jobId) {
+        const ownedJob = await query<{ id: string }>(
+          `SELECT id FROM jobs WHERE id = $1 AND user_id = $2 LIMIT 1`,
+          [jobId, session.userId]
+        );
+        if (ownedJob.length === 0) {
+          return NextResponse.json({ error: 'Job not found' }, { status: 404 });
+        }
+      }
     }
 
     const inserted = await query<{ id: string }>(
@@ -31,7 +59,6 @@ export async function POST(request: NextRequest) {
     );
 
     const messageId = Number(inserted[0].id);
-
     const rows = await query<any>(
       `SELECT
         messages.id as message_id,
@@ -60,9 +87,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(mapMessageRow(rows[0]), { status: 201 });
   } catch (error: unknown) {
     console.error('Error scheduling message:', error);
-    return NextResponse.json(
-      { error: 'Failed to schedule message', details: error instanceof Error ? error.message : String(error) },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to schedule message' }, { status: 500 });
   }
 }

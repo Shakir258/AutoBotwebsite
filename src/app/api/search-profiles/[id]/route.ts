@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { mapSearchProfileRow } from '@/lib/mappers';
+import { requireAuth, isAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,6 +9,11 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  const { session } = auth;
+  const admin = isAdmin(session);
+
   try {
     const { id } = await params;
     const profileId = parseInt(id, 10);
@@ -15,7 +21,10 @@ export async function GET(
       return NextResponse.json({ error: 'Invalid profile ID' }, { status: 400 });
     }
 
-    const rows = await query<any>('SELECT * FROM search_profiles WHERE id = $1 LIMIT 1', [profileId]);
+    const rows = await query<any>(
+      `SELECT * FROM search_profiles WHERE id = $1 ${admin ? '' : 'AND user_id = $2'} LIMIT 1`,
+      admin ? [profileId] : [profileId, session.userId]
+    );
     if (rows.length === 0) {
       return NextResponse.json({ error: 'Profile not found' }, { status: 404 });
     }
@@ -23,10 +32,7 @@ export async function GET(
     return NextResponse.json(mapSearchProfileRow(rows[0]));
   } catch (error: unknown) {
     console.error('Error fetching profile:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch search profile', details: error instanceof Error ? error.message : String(error) },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to fetch search profile' }, { status: 500 });
   }
 }
 
@@ -34,11 +40,24 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  const { session } = auth;
+  const admin = isAdmin(session);
+
   try {
     const { id } = await params;
     const profileId = parseInt(id, 10);
     if (isNaN(profileId)) {
       return NextResponse.json({ error: 'Invalid profile ID' }, { status: 400 });
+    }
+
+    const existing = await query<{ id: string }>(
+      `SELECT id FROM search_profiles WHERE id = $1 ${admin ? '' : 'AND user_id = $2'} LIMIT 1`,
+      admin ? [profileId] : [profileId, session.userId]
+    );
+    if (existing.length === 0) {
+      return NextResponse.json({ error: 'Profile not found' }, { status: 404 });
     }
 
     const body = await request.json();
@@ -71,9 +90,6 @@ export async function PATCH(
     return NextResponse.json(mapSearchProfileRow(rows[0]));
   } catch (error: unknown) {
     console.error('Error updating profile:', error);
-    return NextResponse.json(
-      { error: 'Failed to update search profile', details: error instanceof Error ? error.message : String(error) },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to update search profile' }, { status: 500 });
   }
 }

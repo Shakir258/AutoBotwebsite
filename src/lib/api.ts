@@ -36,6 +36,14 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       credentials: 'include',
     });
 
+    if (res.status === 401 && typeof window !== 'undefined') {
+      const p = window.location.pathname;
+      if (p !== '/login' && p !== '/register') {
+        window.location.href = `/login?next=${encodeURIComponent(p)}`;
+      }
+      throw new ApiError('Unauthorized. Please sign in.', 401);
+    }
+
     if (res.status === 503) {
       const errData = await res.json().catch(() => ({}));
       throw new ApiError(
@@ -372,7 +380,7 @@ export const api = {
   },
 
   // Authentication
-  async login(username: string, password: string): Promise<{ success: boolean; message?: string }> {
+  async login(username: string, password: string): Promise<{ success: boolean; message?: string; user?: any }> {
     const res = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: {
@@ -384,9 +392,30 @@ export const api = {
 
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.success) {
-      return { success: true };
+      return { success: true, user: data.user };
     }
     return { success: false, message: data.message || data.error || 'Invalid credentials or login failed.' };
+  },
+
+  async register(payload: { fullName: string; username: string; email?: string; password: string }): Promise<{ success: boolean; message?: string; user?: any }> {
+    const res = await fetch(`${API_BASE}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      credentials: 'include',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      return { success: true, user: data.user };
+    }
+    return { success: false, message: data.message || data.error || 'Registration failed.' };
+  },
+
+  async getMe(): Promise<{ userId: number; username: string; role: string; fullName?: string; email?: string } | null> {
+    const res = await fetch(`${API_BASE}/auth/me`, { credentials: 'include' });
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    return data?.user || null;
   },
 
   async logout(): Promise<void> {

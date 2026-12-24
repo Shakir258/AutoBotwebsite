@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { CONTACT_SELECT_FIELDS, JOB_SELECT_FIELDS, mapMessageRow } from '@/lib/mappers';
+import { requireAuth, isAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,11 +9,31 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  const { session } = auth;
+  const admin = isAdmin(session);
+
   try {
     const { id } = await params;
     const messageId = parseInt(id, 10);
     if (isNaN(messageId)) {
       return NextResponse.json({ error: 'Invalid message ID' }, { status: 400 });
+    }
+
+    if (!admin) {
+      const owned = await query<{ id: string }>(
+        `SELECT m.id FROM messages m
+         LEFT JOIN jobs j ON m.job_id = j.id
+         LEFT JOIN contacts c ON m.contact_id = c.id
+         WHERE m.id = $1
+           AND (j.user_id = $2 OR c.company_id IN (SELECT company_id FROM jobs WHERE user_id = $2 AND company_id IS NOT NULL))
+         LIMIT 1`,
+        [messageId, session.userId]
+      );
+      if (owned.length === 0) {
+        return NextResponse.json({ error: 'Message not found' }, { status: 404 });
+      }
     }
 
     await query(
@@ -52,9 +73,6 @@ export async function POST(
     return NextResponse.json(mapMessageRow(rows[0]));
   } catch (error: unknown) {
     console.error('Error retrying message:', error);
-    return NextResponse.json(
-      { error: 'Failed to retry message', details: error instanceof Error ? error.message : String(error) },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to retry message' }, { status: 500 });
   }
 }

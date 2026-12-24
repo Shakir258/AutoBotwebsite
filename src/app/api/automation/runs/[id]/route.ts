@@ -1,12 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { requireAuth, isAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth(req);
+  if (auth.error) return auth.error;
+  const { session } = auth;
+  const admin = isAdmin(session);
+
   try {
     const { id } = await context.params;
     const runId = Number(id);
@@ -14,25 +20,25 @@ export async function GET(
       return NextResponse.json({ error: 'Invalid run ID' }, { status: 400 });
     }
 
-    const [runRows, logRows] = await Promise.all([
-      query<any>(
-        `SELECT id, type, platform, started_at, finished_at, created_at, updated_at,
-                items_processed, items_created, items_skipped, items_failed, status, error_message
-         FROM automation_runs WHERE id = $1`,
-        [runId]
-      ),
-      query<any>(
-        `SELECT id, log_level, message, details, timestamp
-         FROM automation_logs
-         WHERE automation_run_id = $1
-         ORDER BY timestamp DESC NULLS LAST, id DESC`,
-        [runId]
-      ),
-    ]);
+    const runRows = await query<any>(
+      `SELECT id, type, platform, started_at, finished_at, created_at, updated_at,
+              items_processed, items_created, items_skipped, items_failed, status, error_message
+       FROM automation_runs
+       WHERE id = $1 ${admin ? '' : 'AND user_id = $2'}`,
+      admin ? [runId] : [runId, session.userId]
+    );
 
     if (runRows.length === 0) {
       return NextResponse.json({ error: 'Automation run not found' }, { status: 404 });
     }
+
+    const logRows = await query<any>(
+      `SELECT id, log_level, message, details, timestamp
+       FROM automation_logs
+       WHERE automation_run_id = $1
+       ORDER BY timestamp DESC NULLS LAST, id DESC`,
+      [runId]
+    );
 
     const r = runRows[0];
     return NextResponse.json({
@@ -61,9 +67,6 @@ export async function GET(
     });
   } catch (error: unknown) {
     console.error('Error fetching automation run detail:', error);
-    return NextResponse.json(
-      { error: 'Failed to retrieve automation run details' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to retrieve automation run details' }, { status: 500 });
   }
 }

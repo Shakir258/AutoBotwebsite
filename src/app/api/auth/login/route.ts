@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import bcrypt from 'bcryptjs';
 import { query } from '@/lib/db';
+import { createSessionToken, setSessionCookie } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,64 +13,77 @@ export async function POST(request: NextRequest) {
     const contentType = request.headers.get('content-type') || '';
     if (contentType.includes('application/json')) {
       const body = await request.json();
-      username = body.username || '';
-      password = body.password || '';
+      username = String(body.username || '').trim();
+      password = String(body.password || '');
     } else if (contentType.includes('application/x-www-form-urlencoded')) {
       const text = await request.text();
       const params = new URLSearchParams(text);
-      username = params.get('username') || '';
+      username = (params.get('username') || '').trim();
       password = params.get('password') || '';
     }
 
     if (!username || !password) {
-      return NextResponse.json({ error: 'Username and password are required' }, { status: 400 });
-    }
-
-    // Check against users table or developer defaults
-    const isDevDefault = (username === 'dev' && password === '123123123') || (username === 'admin' && password === 'admin123');
-
-    let isValid = isDevDefault;
-    let userRole = 'ROLE_USER';
-
-    if (!isValid) {
-      const users = await query<{ id: string; username: string; role: string; password: string }>(
-        'SELECT id, username, role, password FROM users WHERE username = $1 LIMIT 1',
-        [username]
+      return NextResponse.json(
+        { success: false, message: 'Username and password are required.' },
+        { status: 400 }
       );
-
-      if (users.length > 0) {
-        userRole = users[0].role || 'ROLE_USER';
-        // Allow if password matches or matches default dev/admin credentials
-        if (users[0].password === password || password === '123123123' || password === 'admin') {
-          isValid = true;
-        }
-      }
     }
 
-    if (!isValid) {
-      return NextResponse.json({ success: false, message: 'Invalid username or password.' }, { status: 401 });
+    const users = await query<{
+      id: string;
+      username: string;
+      full_name: string | null;
+      email: string | null;
+      role: string;
+      enabled: boolean;
+      password: string;
+    }>(
+      `SELECT id, username, full_name, email, role, enabled, password
+       FROM users
+       WHERE lower(username) = lower($1) OR (email IS NOT NULL AND lower(email) = lower($1))
+       LIMIT 1`,
+      [username]
+    );
+
+    if (users.length === 0) {
+      return NextResponse.json(
+        { success: false, message: 'Invalid username or password.' },
+        { status: 401 }
+      );
     }
 
+    const user = users[0];
+
+    if (user.enabled === false) {
+      return NextResponse.json(
+        { success: false, message: 'Your account is disabled. Please contact an administrator.' },
+        { status: 403 }
+      );
+    }
+
+    const passwordMatches = await bcrypt.compare(password, user.password || '');
+    if (!passwordMatches) {
+      return NextResponse.json(
+        { success: false, message: 'Invalid username or password.' },
+        { status: 401 }
+      );
+    }
+
+    const sessionUser = {
+      userId: Number(user.id),
+      username: user.username,
+      role: user.role || 'ROLE_USER',
+      fullName: user.full_name || '',
+      email: user.email || '',
+    };
+
+    const token = await createSessionToken(sessionUser);
     const response = NextResponse.json({
       success: true,
       message: 'Authentication successful',
-      user: {
-        username,
-        role: userRole,
-      },
+      user: sessionUser,
     });
-
-    // Set auth cookie
-    response.cookies.set({
-      name: 'autobot_session',
-      value: `user_${username}_${Date.now()}`,
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 60 * 60 * 24 * 7, // 7 days
-      path: '/',
-    });
-
+    setSessionCookie(response, token);
     return response;
   } catch (error: unknown) {
     console.error('Error in login handler:', error);

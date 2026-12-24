@@ -1,10 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { CONTACT_SELECT_FIELDS, mapContactRow, mapTemplateRow } from '@/lib/mappers';
+import { requireAuth, isAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  const { session } = auth;
+  const admin = isAdmin(session);
+  const uid = session.userId;
+
   try {
     const { searchParams } = new URL(request.url);
     const filter = (searchParams.get('filter') || 'all').toLowerCase();
@@ -18,6 +25,12 @@ export async function GET(request: NextRequest) {
     const conditions: string[] = [hasContact];
     const params: any[] = [];
     let idx = 1;
+
+    if (!admin) {
+      conditions.push(`contacts.company_id IN (SELECT company_id FROM jobs WHERE user_id = $${idx} AND company_id IS NOT NULL)`);
+      params.push(uid);
+      idx++;
+    }
 
     if (filter === 'ignored') {
       conditions.push(`coalesce(contacts.ignored, false) = true`);
@@ -45,6 +58,10 @@ export async function GET(request: NextRequest) {
     }
 
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
+    const scopeJoin = admin ? '' : `WHERE jobs.company_id = contacts.company_id AND jobs.user_id = $${1}`;
+    const countsWhere = admin
+      ? ''
+      : `WHERE contacts.company_id IN (SELECT company_id FROM jobs WHERE user_id = $1 AND company_id IS NOT NULL)`;
 
     const [
       rows,
@@ -69,7 +86,7 @@ export async function GET(request: NextRequest) {
          LEFT JOIN LATERAL (
            SELECT id, title, description, job_url, posted_at
            FROM jobs
-           WHERE jobs.company_id = contacts.company_id
+           ${admin ? 'WHERE jobs.company_id = contacts.company_id' : scopeJoin}
            ORDER BY discovered_at DESC NULLS LAST, id DESC
            LIMIT 1
          ) lj ON contacts.company_id IS NOT NULL
@@ -92,20 +109,39 @@ export async function GET(request: NextRequest) {
            count(*) FILTER (WHERE coalesce(contacts.ignored, false) = false AND ${hasContact} AND coalesce(contacts.email_sent, false) = true) as email_sent_count,
            count(*) FILTER (WHERE coalesce(contacts.ignored, false) = false AND ${hasContact} AND coalesce(contacts.whatsapp_sent, false) = true) as whatsapp_sent_count,
            count(*) FILTER (WHERE coalesce(contacts.ignored, false) = true AND ${hasContact}) as ignored_count
-         FROM contacts`
+         FROM contacts
+         ${countsWhere}`,
+        admin ? [] : [uid]
       ),
       query<any>(
-        `SELECT * FROM message_templates WHERE channel = 'EMAIL' ORDER BY is_default DESC, id ASC LIMIT 1`
+        admin
+          ? `SELECT * FROM message_templates WHERE channel = 'EMAIL' ORDER BY is_default DESC, id ASC LIMIT 1`
+          : `SELECT * FROM message_templates WHERE channel = 'EMAIL' AND user_id = $1 ORDER BY is_default DESC, id ASC LIMIT 1`,
+        admin ? [] : [uid]
       ),
       query<any>(
-        `SELECT * FROM message_templates WHERE channel = 'WHATSAPP' ORDER BY is_default DESC, id ASC LIMIT 1`
+        admin
+          ? `SELECT * FROM message_templates WHERE channel = 'WHATSAPP' ORDER BY is_default DESC, id ASC LIMIT 1`
+          : `SELECT * FROM message_templates WHERE channel = 'WHATSAPP' AND user_id = $1 ORDER BY is_default DESC, id ASC LIMIT 1`,
+        admin ? [] : [uid]
       ),
       query<any>(
-        `SELECT id, title, file_type, is_default FROM resumes ORDER BY is_default DESC, id ASC LIMIT 1`
+        admin
+          ? `SELECT id, title, file_type, is_default FROM resumes ORDER BY is_default DESC, id ASC LIMIT 1`
+          : `SELECT r.id, r.title, r.file_type, r.is_default
+             FROM resumes r
+             JOIN candidate_profiles cp ON r.candidate_profile_id = cp.id
+             WHERE cp.user_id = $1
+             ORDER BY r.is_default DESC, r.id ASC LIMIT 1`,
+        admin ? [] : [uid]
       ),
       query<any>(
-        `SELECT full_name, email, phone, total_experience_years, skills, linkedin_profile, github_url, portfolio_url, current_job_role, location
-         FROM candidate_profiles ORDER BY id ASC LIMIT 1`
+        admin
+          ? `SELECT full_name, email, phone, total_experience_years, skills, linkedin_profile, github_url, portfolio_url, current_job_role, location
+             FROM candidate_profiles ORDER BY id ASC LIMIT 1`
+          : `SELECT full_name, email, phone, total_experience_years, skills, linkedin_profile, github_url, portfolio_url, current_job_role, location
+             FROM candidate_profiles WHERE user_id = $1 ORDER BY id ASC LIMIT 1`,
+        admin ? [] : [uid]
       ),
     ]);
 
@@ -113,26 +149,18 @@ export async function GET(request: NextRequest) {
     const totalPages = Math.max(1, Math.ceil(totalElements / size));
     const c = countsRows[0] || {};
 
-    const items = rows.map((r) => ({
-      contact: mapContactRow(r),
-      ignored: Boolean(r.ignored),
-      ignoredAt: r.ignored_at ? new Date(r.ignored_at).toISOString() : null,
-      jobId: r.job_id != null ? Number(r.job_id) : null,
-      postTitle: r.post_title || null,
-      postContent: r.post_content || null,
-      postUrl: r.post_url || null,
-      postDate: r.post_date ? new Date(r.post_date).toISOString() : null,
-    }));
-
     return NextResponse.json({
-      items,
-      pagination: {
-        page,
-        size,
-        totalElements,
-        totalPages,
-        numberOfElements: items.length,
-      },
+      items: rows.map((r) => ({
+        contact: mapContactRow(r),
+        ignored: Boolean(r.ignored),
+        ignoredAt: r.ignored_at ? new Date(r.ignored_at).toISOString() : null,
+        jobId: r.job_id != null ? Number(r.job_id) : null,
+        postTitle: r.post_title || null,
+        postContent: r.post_content || null,
+        postUrl: r.post_url || null,
+        postDate: r.post_date ? new Date(r.post_date).toISOString() : null,
+      })),
+      pagination: { page, size, totalElements, totalPages, numberOfElements: rows.length },
       counts: {
         total: Number(c.total_count || 0),
         pending: Number(c.pending_count || 0),
@@ -167,9 +195,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error: unknown) {
     console.error('Error fetching contacts outreach list:', error);
-    return NextResponse.json(
-      { error: 'Failed to load recruiter outreach directory' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to load recruiter outreach directory' }, { status: 500 });
   }
 }

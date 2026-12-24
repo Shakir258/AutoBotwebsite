@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { JOB_SELECT_FIELDS, mapJobRow } from '@/lib/mappers';
+import { requireAuth, isAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,6 +9,10 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  const { session } = auth;
+
   try {
     const { id } = await params;
     const jobId = parseInt(id, 10);
@@ -15,12 +20,16 @@ export async function POST(
       return NextResponse.json({ error: 'Invalid job ID' }, { status: 400 });
     }
 
+    const sqlParams: any[] = [jobId];
+    const ownerClause = isAdmin(session) ? '' : 'AND jobs.user_id = $2';
+    if (!isAdmin(session)) sqlParams.push(session.userId);
+
     const rows = await query<any>(
       `SELECT ${JOB_SELECT_FIELDS}
        FROM jobs
        LEFT JOIN companies ON jobs.company_id = companies.id
-       WHERE jobs.id = $1 LIMIT 1`,
-      [jobId]
+       WHERE jobs.id = $1 ${ownerClause} LIMIT 1`,
+      sqlParams
     );
 
     if (rows.length === 0) {

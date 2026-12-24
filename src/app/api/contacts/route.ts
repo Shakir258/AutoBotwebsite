@@ -2,10 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { CONTACT_SELECT_FIELDS, mapContactRow } from '@/lib/mappers';
 import { findOrCreateCompany } from '@/lib/job-sync';
+import { requireAuth, isAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  const { session } = auth;
+  const admin = isAdmin(session);
+
   try {
     const { searchParams } = new URL(request.url);
     const page = Math.max(0, parseInt(searchParams.get('page') || '0', 10) || 0);
@@ -18,6 +24,12 @@ export async function GET(request: NextRequest) {
     const conditions: string[] = [];
     const params: any[] = [];
     let idx = 1;
+
+    if (!admin) {
+      conditions.push(`contacts.company_id IN (SELECT company_id FROM jobs WHERE user_id = $${idx} AND company_id IS NOT NULL)`);
+      params.push(session.userId);
+      idx++;
+    }
 
     if (search.trim()) {
       const q = `%${search.trim().toLowerCase()}%`;
@@ -42,7 +54,6 @@ export async function GET(request: NextRequest) {
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-
     const sql = `
       SELECT ${CONTACT_SELECT_FIELDS}
       FROM contacts
@@ -54,19 +65,17 @@ export async function GET(request: NextRequest) {
     params.push(pageSize, offset);
 
     const rows = await query<any>(sql, params);
-    const contacts = rows.map(mapContactRow);
-
-    return NextResponse.json(contacts);
+    return NextResponse.json(rows.map(mapContactRow));
   } catch (error: unknown) {
     console.error('Error fetching contacts:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch contacts from PostgreSQL', details: error instanceof Error ? error.message : String(error) },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to fetch contacts from PostgreSQL' }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+
   try {
     const body = await request.json();
     const { name, companyName, designation, email, phone, linkedinUrl, doNotContact } = body;
@@ -108,9 +117,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(mapContactRow(rows[0]), { status: 201 });
   } catch (error: unknown) {
     console.error('Error creating contact:', error);
-    return NextResponse.json(
-      { error: 'Failed to create contact', details: error instanceof Error ? error.message : String(error) },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to create contact' }, { status: 500 });
   }
 }

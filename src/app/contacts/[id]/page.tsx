@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { Contact } from '@/types/contact';
-import { formatDate, buildMailtoLink, buildWhatsAppLink } from '@/lib/utils';
-import { ArrowLeft } from 'lucide-react';
+import { formatDate, buildMailtoLink, buildWhatsAppLink, buildTelLink } from '@/lib/utils';
+import { ArrowLeft, Phone } from 'lucide-react';
 
 export default function ContactDetailPage() {
   const params = useParams<{ id: string }>();
@@ -74,15 +74,28 @@ export default function ContactDetailPage() {
   const renderPhone = (phone?: string | null) => {
     if (!phone || phone === '-') return <span className="text-[#94a3b8]">-</span>;
     if (contact?.doNotContact) return <span className="contact-link-disabled">{phone}</span>;
+    const telUrl = buildTelLink(phone);
     return (
-      <a
-        href={buildWhatsAppLink(phone, `Hi ${contact?.name || 'there'},`)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="contact-link"
-      >
-        {phone}
-      </a>
+      <div className="inline-flex items-center gap-2 flex-wrap">
+        <a
+          href={buildWhatsAppLink(phone, `Hi ${contact?.name || 'there'},`)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="contact-link"
+        >
+          {phone}
+        </a>
+        {telUrl && (
+          <a
+            href={telUrl}
+            title={`Call ${phone}`}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#3b82f6]/15 hover:bg-[#3b82f6]/25 border border-[#3b82f6]/40 text-[#60a5fa]"
+          >
+            <Phone className="w-3 h-3" />
+            <span>Call</span>
+          </a>
+        )}
+      </div>
     );
   };
 

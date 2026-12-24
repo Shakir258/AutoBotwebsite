@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { JOB_SELECT_FIELDS, mapJobApplicationRow } from '@/lib/mappers';
+import { requireAuth, getOwnerScope } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  const { session } = auth;
+
   try {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status') || '';
@@ -15,6 +20,13 @@ export async function GET(request: NextRequest) {
     const conditions: string[] = [];
     const params: any[] = [];
     let idx = 1;
+
+    const owner = getOwnerScope(session, 'jobs.user_id', idx);
+    if (owner.clause) {
+      conditions.push(owner.clause);
+      params.push(...owner.params);
+      idx = owner.nextIndex;
+    }
 
     if (status && status !== 'ALL' && status !== 'ALL_APPS') {
       conditions.push(`(job_applications.status = $${idx} OR jobs.status = $${idx})`);

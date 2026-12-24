@@ -1,8 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
   Briefcase,
@@ -16,7 +16,9 @@ import {
   Settings,
   Bot,
   RefreshCw,
+  LogOut,
 } from 'lucide-react';
+import { api } from '@/lib/api';
 
 interface SidebarProps {
   isBackendOnline?: boolean;
@@ -30,6 +32,18 @@ export function Sidebar({
   isCheckingHealth = false,
 }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [currentUser, setCurrentUser] = useState<{ username: string; role: string; fullName?: string } | null>(null);
+
+  useEffect(() => {
+    api.getMe().then((u) => setCurrentUser(u)).catch(() => {});
+  }, []);
+
+  const handleLogout = async () => {
+    await api.logout();
+    router.push('/login');
+    router.refresh();
+  };
 
   const navigation = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
@@ -86,8 +100,33 @@ export function Sidebar({
         })}
       </nav>
 
-      {/* Backend Connection Status Footer */}
-      <div className="p-4 border-t border-white/10">
+      {/* User Profile + Logout + Backend Status Footer */}
+      <div className="p-4 border-t border-white/10 space-y-3">
+        {currentUser && (
+          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0f172a]/70 border border-white/10">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#3b82f6] to-[#8b5cf6] flex items-center justify-center text-xs font-bold text-white shrink-0">
+                {(currentUser.fullName || currentUser.username || 'U').charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#f8fafc] truncate">
+                  {currentUser.fullName || currentUser.username}
+                </div>
+                <div className="text-[10px] text-[#94a3b8] uppercase tracking-wide truncate">
+                  {currentUser.role === 'ROLE_ADMIN' ? 'Admin' : 'User'}
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={handleLogout}
+              title="Sign Out"
+              className="p-1.5 rounded-lg text-[#94a3b8] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
         <div className="p-3 rounded-xl bg-[#0f172a]/70 border border-white/10 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-[#94a3b8]">

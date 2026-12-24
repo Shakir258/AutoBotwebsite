@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { requireAuth, isAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,6 +8,11 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  const { session } = auth;
+  const admin = isAdmin(session);
+
   try {
     const { id } = await params;
     const contactId = parseInt(id, 10);
@@ -18,13 +24,14 @@ export async function POST(
     const ignored = Boolean(body.ignored ?? true);
 
     const rows = await query<any>(
-      `UPDATE contacts
-       SET ignored = $1,
-           ignored_at = CASE WHEN $1 THEN NOW() ELSE NULL END,
-           updated_at = NOW()
-       WHERE id = $2
-       RETURNING id, ignored, ignored_at`,
-      [ignored, contactId]
+      admin
+        ? `UPDATE contacts SET ignored = $1, ignored_at = CASE WHEN $1 THEN NOW() ELSE NULL END, updated_at = NOW()
+           WHERE id = $2 RETURNING id, ignored, ignored_at`
+        : `UPDATE contacts SET ignored = $1, ignored_at = CASE WHEN $1 THEN NOW() ELSE NULL END, updated_at = NOW()
+           WHERE id = $2
+             AND company_id IN (SELECT company_id FROM jobs WHERE user_id = $3 AND company_id IS NOT NULL)
+           RETURNING id, ignored, ignored_at`,
+      admin ? [ignored, contactId] : [ignored, contactId, session.userId]
     );
 
     if (rows.length === 0) {

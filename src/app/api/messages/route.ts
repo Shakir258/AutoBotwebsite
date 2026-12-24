@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { CONTACT_SELECT_FIELDS, JOB_SELECT_FIELDS, mapMessageRow } from '@/lib/mappers';
+import { requireAuth, isAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  const { session } = auth;
+  const admin = isAdmin(session);
+
   try {
     const { searchParams } = new URL(request.url);
     const channel = searchParams.get('channel') || '';
@@ -16,6 +22,12 @@ export async function GET(request: NextRequest) {
     const conditions: string[] = [];
     const params: any[] = [];
     let idx = 1;
+
+    if (!admin) {
+      conditions.push(`(jobs.user_id = $${idx} OR contacts.company_id IN (SELECT company_id FROM jobs WHERE user_id = $${idx} AND company_id IS NOT NULL))`);
+      params.push(session.userId);
+      idx++;
+    }
 
     if (channel && channel !== 'ALL') {
       conditions.push(`messages.channel = $${idx}`);
@@ -30,7 +42,6 @@ export async function GET(request: NextRequest) {
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-
     const sql = `
       SELECT
         messages.id as message_id,
@@ -59,14 +70,9 @@ export async function GET(request: NextRequest) {
     params.push(pageSize, offset);
 
     const rows = await query<any>(sql, params);
-    const messages = rows.map(mapMessageRow);
-
-    return NextResponse.json(messages);
+    return NextResponse.json(rows.map(mapMessageRow));
   } catch (error: unknown) {
     console.error('Error fetching messages:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch messages from PostgreSQL', details: error instanceof Error ? error.message : String(error) },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to fetch messages from PostgreSQL' }, { status: 500 });
   }
 }

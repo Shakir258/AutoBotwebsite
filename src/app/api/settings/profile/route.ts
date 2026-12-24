@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { requireAuth } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,16 +23,21 @@ function mapProfile(row: any) {
   };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  const { session } = auth;
+
   try {
     const rows = await query<any>(
-      `SELECT * FROM candidate_profiles ORDER BY id ASC LIMIT 1`
+      `SELECT * FROM candidate_profiles WHERE user_id = $1 ORDER BY id ASC LIMIT 1`,
+      [session.userId]
     );
     if (rows.length === 0) {
       return NextResponse.json({
         id: null,
-        fullName: '',
-        email: '',
+        fullName: session.fullName || '',
+        email: session.email || '',
         phone: '',
         totalExperienceYears: 0,
         location: '',
@@ -47,28 +53,27 @@ export async function GET() {
     return NextResponse.json(mapProfile(rows[0]));
   } catch (error: unknown) {
     console.error('Error fetching candidate profile:', error);
-    return NextResponse.json(
-      { error: 'Failed to retrieve candidate profile' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to retrieve candidate profile' }, { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireAuth(req);
+  if (auth.error) return auth.error;
+  const { session } = auth;
+
   try {
     const body = await req.json();
     const fullName = String(body.fullName || '').trim();
     const email = String(body.email || '').trim();
 
     if (!fullName || !email) {
-      return NextResponse.json(
-        { error: 'Full Name and Email are required' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Full Name and Email are required' }, { status: 400 });
     }
 
     const existing = await query<any>(
-      `SELECT id FROM candidate_profiles ORDER BY id ASC LIMIT 1`
+      `SELECT id FROM candidate_profiles WHERE user_id = $1 ORDER BY id ASC LIMIT 1`,
+      [session.userId]
     );
 
     const values = [
@@ -90,7 +95,6 @@ export async function POST(req: NextRequest) {
 
     let rows: any[];
     if (existing.length > 0) {
-      const id = existing[0].id;
       rows = await query<any>(
         `UPDATE candidate_profiles
          SET full_name = $1,
@@ -106,29 +110,26 @@ export async function POST(req: NextRequest) {
              github_url = $11,
              portfolio_url = $12,
              updated_at = NOW()
-         WHERE id = $13
+         WHERE id = $13 AND user_id = $14
          RETURNING *`,
-        [...values, id]
+        [...values, existing[0].id, session.userId]
       );
     } else {
       rows = await query<any>(
         `INSERT INTO candidate_profiles (
-           full_name, email, phone, total_experience_years, location,
+           user_id, full_name, email, phone, total_experience_years, location,
            current_job_role, skills, education, summary,
            linkedin_profile, github_url, portfolio_url,
            created_at, updated_at
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW(),NOW())
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NOW(),NOW())
          RETURNING *`,
-        values
+        [session.userId, ...values]
       );
     }
 
     return NextResponse.json(mapProfile(rows[0]));
   } catch (error: unknown) {
     console.error('Error saving candidate profile:', error);
-    return NextResponse.json(
-      { error: 'Failed to save candidate profile' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to save candidate profile' }, { status: 500 });
   }
 }

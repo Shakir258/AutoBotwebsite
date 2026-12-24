@@ -3,11 +3,16 @@ import { query } from '@/lib/db';
 import { JOB_SELECT_FIELDS, mapJobRow } from '@/lib/mappers';
 import { JobCreateSchema, BulkJobSyncSchema } from '@/lib/validations';
 import { syncJobs, upsertJob } from '@/lib/job-sync';
+import { requireAuth, getOwnerScope } from '@/lib/auth';
 import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
+  const { session } = auth;
+
   try {
     const { searchParams } = new URL(request.url);
     const page = Math.max(0, parseInt(searchParams.get('page') || '0', 10) || 0);
@@ -24,6 +29,13 @@ export async function GET(request: NextRequest) {
     const conditions: string[] = [];
     const params: any[] = [];
     let paramIndex = 1;
+
+    const owner = getOwnerScope(session, 'jobs.user_id', paramIndex);
+    if (owner.clause) {
+      conditions.push(owner.clause);
+      params.push(...owner.params);
+      paramIndex = owner.nextIndex;
+    }
 
     // Search query
     if (search.trim()) {
@@ -118,6 +130,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth.error) return auth.error;
   try {
     const body = await request.json();
 
