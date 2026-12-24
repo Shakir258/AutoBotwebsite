@@ -1,8 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
   Briefcase,
@@ -18,7 +18,9 @@ import {
   Bot,
   Wifi,
   WifiOff,
+  LogOut,
 } from 'lucide-react';
+import { api } from '@/lib/api';
 
 interface MobileNavProps {
   isOpen: boolean;
@@ -28,6 +30,21 @@ interface MobileNavProps {
 
 export function MobileNav({ isOpen, onClose, isBackendOnline = false }: MobileNavProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [currentUser, setCurrentUser] = useState<{ username: string; role: string; fullName?: string } | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      api.getMe().then((u) => setCurrentUser(u)).catch(() => {});
+    }
+  }, [isOpen]);
+
+  const handleLogout = async () => {
+    await api.logout();
+    onClose();
+    router.push('/login');
+    router.refresh();
+  };
 
   const navigation = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
@@ -53,7 +70,7 @@ export function MobileNav({ isOpen, onClose, isBackendOnline = false }: MobileNa
       />
 
       {/* Drawer */}
-      <div className="fixed inset-y-0 left-0 w-72 bg-[#1e293b] text-[#f8fafc] border-r border-white/10 shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200">
+      <div className="fixed inset-y-0 left-0 w-[min(288px,85vw)] bg-[#1e293b] text-[#f8fafc] border-r border-white/10 shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200">
         {/* Drawer Header */}
         <div className="flex items-center justify-between px-6 h-16 border-b border-white/10">
           <div className="flex items-center gap-2.5">
@@ -105,7 +122,31 @@ export function MobileNav({ isOpen, onClose, isBackendOnline = false }: MobileNa
         </nav>
 
         {/* Footer */}
-        <div className="p-4 border-t border-white/10">
+        <div className="p-4 border-t border-white/10 space-y-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {currentUser && (
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0f172a]/70 border border-white/10">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#3b82f6] to-[#8b5cf6] flex items-center justify-center text-xs font-bold text-white shrink-0">
+                  {(currentUser.fullName || currentUser.username || 'U').charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#f8fafc] truncate">
+                    {currentUser.fullName || currentUser.username}
+                  </div>
+                  <div className="text-[10px] text-[#94a3b8] uppercase truncate">
+                    {currentUser.role === 'ROLE_ADMIN' ? 'Admin' : 'User'}
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={handleLogout}
+                title="Sign Out"
+                className="p-2 rounded-lg text-[#94a3b8] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          )}
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#0f172a]/70 border border-white/10 text-xs">
             {isBackendOnline ? (
               <>

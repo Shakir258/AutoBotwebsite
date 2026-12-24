@@ -51,7 +51,7 @@ export function AppLayout({
   };
 
   return (
-    <div className="min-h-screen flex bg-[#0f172a] font-sans text-[#f8fafc] antialiased">
+    <div className="min-h-screen flex bg-[#0f172a] font-sans text-[#f8fafc] antialiased w-full max-w-full overflow-x-hidden">
         {/* Desktop Sidebar */}
         <Sidebar
           isBackendOnline={isBackendOnline}
@@ -67,7 +67,7 @@ export function AppLayout({
         />
 
         {/* Main Content Area */}
-        <div className="flex-1 flex flex-col min-w-0">
+        <div className="flex-1 flex flex-col min-w-0 w-full max-w-full overflow-x-hidden">
           <Header
             title={title}
             subtitle={subtitle}
@@ -105,7 +105,7 @@ export function AppLayout({
             </div>
           )}
 
-          <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto">
+          <main className="flex-1 p-3 sm:p-4 md:p-6 lg:p-8 max-w-7xl w-full min-w-0 mx-auto overflow-x-hidden">
             {children}
           </main>
         </div>

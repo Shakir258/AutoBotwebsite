@@ -63,27 +63,27 @@ export function Modal({
         )}
       >
         {/* Header */}
-        <div className="flex items-start justify-between p-5 border-b border-white/10">
-          <div>
-            <h3 className="text-lg font-semibold text-[#f8fafc]">{title}</h3>
+        <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-white/10 min-w-0">
+          <div className="min-w-0">
+            <h3 className="text-base sm:text-lg font-semibold text-[#f8fafc] break-words">{title}</h3>
             {description && (
-              <p className="text-xs text-[#94a3b8] mt-0.5">{description}</p>
+              <p className="text-xs text-[#94a3b8] mt-0.5 break-words">{description}</p>
             )}
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-[#94a3b8] hover:text-white hover:bg-white/5 transition-colors"
+            className="p-1.5 rounded-lg text-[#94a3b8] hover:text-white hover:bg-white/5 transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-5 overflow-y-auto">{children}</div>
+        <div className="p-4 sm:p-5 overflow-y-auto min-w-0">{children}</div>
 
         {/* Footer */}
         {footer && (
-          <div className="p-5 pt-3 border-t border-white/10 flex items-center justify-end gap-2 bg-[#0f172a]/50">
+          <div className="p-4 sm:p-5 pt-3 border-t border-white/10 flex flex-wrap items-center justify-end gap-2 bg-[#0f172a]/50">
             {footer}
           </div>
         )}

@@ -55,8 +55,8 @@ export function QuickActionCard({ onAutomationTriggered }: QuickActionCardProps)
   };
 
   return (
-    <Card className="p-5">
-      <div className="flex items-center justify-between mb-4">
+    <Card className="p-4 sm:p-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
         <div>
           <h4 className="text-sm font-semibold text-[#f8fafc]">
             Automation Controls
@@ -90,7 +90,7 @@ export function QuickActionCard({ onAutomationTriggered }: QuickActionCardProps)
               size="sm"
               onClick={handleLinkedInScrape}
               isLoading={isLinkedInRunning}
-              className="w-full text-xs gap-1.5"
+              className="w-full text-xs gap-1.5 min-h-[40px] sm:min-h-[34px]"
             >
               <Play className="w-3.5 h-3.5" />
               <span>Start LinkedIn Scrape</span>
@@ -117,7 +117,7 @@ export function QuickActionCard({ onAutomationTriggered }: QuickActionCardProps)
               size="sm"
               onClick={handleNaukriScrape}
               isLoading={isNaukriRunning}
-              className="w-full text-xs gap-1.5"
+              className="w-full text-xs gap-1.5 min-h-[40px] sm:min-h-[34px]"
             >
               <Play className="w-3.5 h-3.5" />
               <span>Start Naukri Scrape</span>

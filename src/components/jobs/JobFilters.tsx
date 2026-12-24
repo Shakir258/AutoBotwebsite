@@ -42,12 +42,12 @@ export function JobFilters({ filters, onChange, onReset }: JobFiltersProps) {
           value={filters.search}
           onChange={(e) => handleChange('search', e.target.value)}
           placeholder="Search by job title, company, skills, or location..."
-          className="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-white/10 bg-[#0f172a] text-[#f8fafc] focus:outline-none focus:border-[#3b82f6] placeholder:text-[#94a3b8]/40"
+          className="w-full pl-10 pr-4 py-2.5 sm:py-2 text-base sm:text-sm rounded-xl border border-white/10 bg-[#0f172a] text-[#f8fafc] focus:outline-none focus:border-[#3b82f6] placeholder:text-[#94a3b8]/40"
         />
       </div>
 
       {/* Dropdown Filters Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1">
         {/* Platform Filter */}
         <div>
           <label className="block text-[11px] font-semibold text-[#94a3b8] uppercase tracking-wider mb-1">

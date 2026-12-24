@@ -86,7 +86,7 @@ function LoginForm() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Enter your username or email"
-                  className="w-full pl-10 pr-4 py-2.5 text-sm rounded-lg border border-white/10 bg-[#0b1120] text-[#f8fafc] placeholder-[#64748b] focus:outline-none focus:border-[#3b82f6] focus:ring-2 focus:ring-[#3b82f6]/25"
+                  className="w-full pl-10 pr-4 py-2.5 text-base sm:text-sm rounded-lg border border-white/10 bg-[#0b1120] text-[#f8fafc] placeholder-[#64748b] focus:outline-none focus:border-[#3b82f6] focus:ring-2 focus:ring-[#3b82f6]/25"
                   required
                 />
               </div>
@@ -104,7 +104,7 @@ function LoginForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="w-full pl-10 pr-4 py-2.5 text-sm rounded-lg border border-white/10 bg-[#0b1120] text-[#f8fafc] placeholder-[#64748b] focus:outline-none focus:border-[#3b82f6] focus:ring-2 focus:ring-[#3b82f6]/25"
+                  className="w-full pl-10 pr-4 py-2.5 text-base sm:text-sm rounded-lg border border-white/10 bg-[#0b1120] text-[#f8fafc] placeholder-[#64748b] focus:outline-none focus:border-[#3b82f6] focus:ring-2 focus:ring-[#3b82f6]/25"
                   required
                 />
               </div>

@@ -109,7 +109,7 @@ export default function ApplicationsPage() {
         )}
 
         {/* Status Tab Navigation */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-2 max-w-full">
           <button
             onClick={() => setSelectedStatus('ALL_APPS')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
@@ -234,7 +234,7 @@ export default function ApplicationsPage() {
                   </div>
 
                   {/* Actions */}
-                  <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                  <div className="flex items-center flex-wrap gap-2 w-full sm:w-auto sm:self-center shrink-0">
                     {job.jobUrl && (
                       <a
                         href={job.jobUrl}

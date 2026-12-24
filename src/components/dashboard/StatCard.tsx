@@ -45,18 +45,18 @@ export function StatCard({
   const style = variantStyles[variant];
 
   return (
-    <Card className="p-5 flex flex-col justify-between hover:border-white/20 transition-all">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold text-[#94a3b8] uppercase tracking-wider">
+    <Card className="p-3.5 sm:p-5 flex flex-col justify-between hover:border-white/20 transition-all min-w-0">
+      <div className="flex items-start justify-between gap-2 sm:gap-3 min-w-0">
+        <div className="min-w-0">
+          <p className="text-[10px] sm:text-xs font-semibold text-[#94a3b8] uppercase tracking-wider break-words">
             {title}
           </p>
-          <h3 className="text-2xl font-bold text-[#f8fafc] mt-1">
+          <h3 className="text-xl sm:text-2xl font-bold text-[#f8fafc] mt-1 break-words">
             {value}
           </h3>
         </div>
-        <div className={`w-11 h-11 rounded-xl ${style.bg} flex items-center justify-center shrink-0`}>
-          <Icon className={`w-5 h-5 ${style.icon}`} />
+        <div className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl ${style.bg} flex items-center justify-center shrink-0`}>
+          <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${style.icon}`} />
         </div>
       </div>
 

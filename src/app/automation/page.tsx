@@ -156,7 +156,7 @@ console.log(await res.json());`;
               Playwright scraping &amp; scheduler controls run exclusively in the <strong className="text-[#f8fafc]">Spring Boot AutoBot</strong> app. This page displays the live runs and audit trails from your shared PostgreSQL database.
             </span>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
             <button
               onClick={() => setSection('runs')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
@@ -344,7 +344,7 @@ console.log(await res.json());`;
               </button>
             </div>
 
-            <pre className="p-4 rounded-xl bg-[#0b1120] border border-white/10 text-xs text-[#cbd5e1] overflow-x-auto">
+            <pre className="p-3 sm:p-4 rounded-xl bg-[#0b1120] border border-white/10 text-[11px] sm:text-xs text-[#cbd5e1] overflow-x-auto max-w-full">
               {activeTab === 'curl' ? curlSnippet : activeTab === 'python' ? pythonSnippet : nodeSnippet}
             </pre>
 

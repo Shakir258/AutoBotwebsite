@@ -153,7 +153,7 @@ export default function JobsPage() {
         />
 
         {/* View Mode & Results Summary Bar */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-[#94a3b8]">
             Showing <strong className="text-[#f8fafc]">{filteredJobs.length}</strong> matching jobs
             {jobs.length !== filteredJobs.length && ` (of ${jobs.length} in current page)`}
@@ -293,7 +293,7 @@ export default function JobsPage() {
         )}
 
         {/* Pagination Bar */}
-        <div className="flex items-center justify-between pt-4 border-t border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-white/10">
           <Button
             variant="outline"
             size="sm"

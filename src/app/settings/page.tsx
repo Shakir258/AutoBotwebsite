@@ -102,7 +102,7 @@ export default function SettingsPage() {
     >
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {/* Candidate Profile Form */}
-        <Card className="lg:col-span-2 p-6 border-white/10">
+        <Card className="lg:col-span-2 p-4 sm:p-6 border-white/10 min-w-0">
           <h2 className="text-lg font-bold text-[#f8fafc] mb-5">Candidate Profile</h2>
 
           <form onSubmit={handleSave} className="space-y-4">
@@ -114,7 +114,7 @@ export default function SettingsPage() {
                   required
                   value={form.fullName}
                   onChange={(e) => updateField('fullName', e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-base sm:text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
                 />
               </div>
               <div>
@@ -124,7 +124,7 @@ export default function SettingsPage() {
                   required
                   value={form.email}
                   onChange={(e) => updateField('email', e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-base sm:text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
                 />
               </div>
             </div>
@@ -136,7 +136,7 @@ export default function SettingsPage() {
                   type="text"
                   value={form.phone}
                   onChange={(e) => updateField('phone', e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-base sm:text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
                 />
               </div>
               <div>
@@ -145,7 +145,7 @@ export default function SettingsPage() {
                   type="number"
                   value={form.totalExperienceYears}
                   onChange={(e) => updateField('totalExperienceYears', e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-base sm:text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
                 />
               </div>
               <div>
@@ -154,7 +154,7 @@ export default function SettingsPage() {
                   type="text"
                   value={form.location}
                   onChange={(e) => updateField('location', e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-base sm:text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
                 />
               </div>
             </div>
@@ -206,7 +206,7 @@ export default function SettingsPage() {
                   type="text"
                   value={form.linkedinProfile}
                   onChange={(e) => updateField('linkedinProfile', e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-base sm:text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
                 />
               </div>
               <div>
@@ -215,7 +215,7 @@ export default function SettingsPage() {
                   type="text"
                   value={form.githubUrl}
                   onChange={(e) => updateField('githubUrl', e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-base sm:text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
                 />
               </div>
               <div>
@@ -224,7 +224,7 @@ export default function SettingsPage() {
                   type="text"
                   value={form.portfolioUrl}
                   onChange={(e) => updateField('portfolioUrl', e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-base sm:text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
                 />
               </div>
             </div>

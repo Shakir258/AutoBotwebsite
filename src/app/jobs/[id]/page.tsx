@@ -143,7 +143,7 @@ export default function JobDetailPage() {
         </Link>
 
         {/* Hero Header Card */}
-        <div className="p-6 rounded-2xl bg-[#1e293b]/70 backdrop-blur-md border border-white/10 shadow-md space-y-4">
+        <div className="p-4 sm:p-6 rounded-2xl bg-[#1e293b]/70 backdrop-blur-md border border-white/10 shadow-md space-y-4 min-w-0 max-w-full overflow-hidden">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div className="space-y-1 flex-1">
               <div className="flex items-center gap-2 flex-wrap mb-2">
@@ -323,7 +323,7 @@ export default function JobDetailPage() {
           <h3 className="text-sm font-semibold text-[#f8fafc] mb-4 pb-2 border-b border-white/10">
             Full Job Description
           </h3>
-          <div className="text-xs text-[#cbd5e1] leading-relaxed whitespace-pre-line">
+          <div className="text-xs text-[#cbd5e1] leading-relaxed whitespace-pre-line break-words">
             {job.description || 'No detailed description was recorded during scraping.'}
           </div>
         </Card>
