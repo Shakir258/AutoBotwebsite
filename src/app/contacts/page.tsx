@@ -11,7 +11,7 @@ import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { Contact } from '@/types/contact';
 import { MessageTemplate } from '@/types/message';
-import { formatDate, buildMailtoLink, buildWhatsAppLink, buildTelLink } from '@/lib/utils';
+import { formatDate, buildMailtoLink, buildWhatsAppLink, formatWhatsAppDigits, buildTelLink } from '@/lib/utils';
 import {
   Users,
   Clock,
@@ -50,14 +50,6 @@ interface OutreachItem {
   postContent: string | null;
   postUrl: string | null;
   postDate: string | null;
-}
-
-function formatWaDigits(phone?: string | null): string | null {
-  if (!phone) return null;
-  const digits = phone.replace(/\D/g, '');
-  if (!digits) return null;
-  if (digits.length === 10) return '91' + digits;
-  return digits;
 }
 
 function resolveVars(
@@ -224,8 +216,8 @@ function ContactsPageContent() {
       'Hi ${{RECRUITER_NAME}}, I noticed open roles at ${{COMPANY_NAME}} and would love to connect.';
     const body = resolveVars(rawBody, item, candidateProfile, activeResume?.title);
     const phone = item.contact.phone?.trim() || '';
-    const waDigits = formatWaDigits(phone);
-    const whatsappUrl = phone && phone !== '-' ? buildWhatsAppLink(phone, body) : '';
+    const waDigits = formatWhatsAppDigits(phone);
+    const whatsappUrl = waDigits ? buildWhatsAppLink(phone, body) : '';
     return { body, whatsappUrl, phone, waDigits };
   };
 
@@ -664,15 +656,17 @@ function ContactsPageContent() {
                         const telUrl = !c.doNotContact ? buildTelLink(waData.phone) : null;
                         return (
                           <div className="flex items-center gap-2 flex-wrap">
-                            <a
-                              href={waData.whatsappUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#25d366] hover:bg-[#1eb857] text-white min-h-[40px] sm:min-h-[34px] flex-1 sm:flex-none"
-                            >
-                              <MessageSquare className="w-3.5 h-3.5" />
-                              <span>Open WhatsApp</span>
-                            </a>
+                            {waData.whatsappUrl && (
+                              <a
+                                href={waData.whatsappUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#25d366] hover:bg-[#1eb857] text-white min-h-[40px] sm:min-h-[34px] flex-1 sm:flex-none"
+                              >
+                                <MessageSquare className="w-3.5 h-3.5" />
+                                <span>Open WhatsApp</span>
+                              </a>
+                            )}
                             {telUrl && (
                               <a
                                 href={telUrl}

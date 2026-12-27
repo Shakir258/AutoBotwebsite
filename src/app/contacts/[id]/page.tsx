@@ -75,16 +75,21 @@ export default function ContactDetailPage() {
     if (!phone || phone === '-') return <span className="text-[#94a3b8]">-</span>;
     if (contact?.doNotContact) return <span className="contact-link-disabled">{phone}</span>;
     const telUrl = buildTelLink(phone);
+    const waUrl = buildWhatsAppLink(phone, `Hi ${contact?.name || 'there'},`);
     return (
       <div className="inline-flex items-center gap-2 flex-wrap">
-        <a
-          href={buildWhatsAppLink(phone, `Hi ${contact?.name || 'there'},`)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="contact-link"
-        >
-          {phone}
-        </a>
+        {waUrl ? (
+          <a
+            href={waUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="contact-link"
+          >
+            {phone}
+          </a>
+        ) : (
+          <span className="text-[#f8fafc]">{phone}</span>
+        )}
         {telUrl && (
           <a
             href={telUrl}

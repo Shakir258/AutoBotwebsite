@@ -260,14 +260,42 @@ export function buildTelLink(phone?: string | null): string | null {
 }
 
 /**
+ * Normalize a phone number to WhatsApp wa.me digits (single source of truth).
+ * Uses NEXT_PUBLIC_DEFAULT_COUNTRY_CODE when set, defaulting to '91' (India).
+ */
+export function formatWhatsAppDigits(
+  phone?: string | null,
+  defaultCountryCode = process.env.NEXT_PUBLIC_DEFAULT_COUNTRY_CODE || '91'
+): string | null {
+  if (!phone) return null;
+  const trimmed = phone.trim();
+  if (!trimmed || trimmed === '-') return null;
+
+  const hasPlus = trimmed.startsWith('+');
+  const digits = trimmed.replace(/\D/g, '');
+  if (!digits) return null;
+
+  if (hasPlus) {
+    return digits.length >= 8 && digits.length <= 15 ? digits : null;
+  }
+  if (digits.length === 11 && digits.startsWith('0')) {
+    return `${defaultCountryCode}${digits.slice(1)}`;
+  }
+  if (digits.length === 10) {
+    return `${defaultCountryCode}${digits}`;
+  }
+  if (digits.length >= 11 && digits.length <= 15) {
+    return digits;
+  }
+  return null;
+}
+
+/**
  * Clean phone number and generate official WhatsApp click-to-chat URL
  */
 export function buildWhatsAppLink(phone: string, text?: string): string {
-  // Strip non-digits
-  let cleanPhone = phone.replace(/[^0-9]/g, '');
-  if (cleanPhone.length === 10) {
-    cleanPhone = '1' + cleanPhone;
-  }
+  const cleanPhone = formatWhatsAppDigits(phone);
+  if (!cleanPhone) return '';
   const encodedText = text ? encodeURIComponent(text) : '';
   return `https://wa.me/${cleanPhone}${encodedText ? `?text=${encodedText}` : ''}`;
 }
