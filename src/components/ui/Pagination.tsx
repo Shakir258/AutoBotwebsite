@@ -61,8 +61,8 @@ export function Pagination({
   return (
     <div className="w-full max-w-full pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       {/* Summary + Page Size */}
-      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs text-[#94a3b8]">
-        <span>
+      <div className="flex items-center justify-between sm:justify-start gap-2.5 text-xs text-[#94a3b8] w-full sm:w-auto">
+        <span className="truncate">
           Showing <strong className="text-[#f8fafc]">{startItem}</strong>
           {totalElements > 0 && (
             <>
@@ -73,8 +73,8 @@ export function Pagination({
         </span>
 
         {onSizeChange && (
-          <label className="inline-flex items-center gap-1.5">
-            <span className="text-[11px] uppercase tracking-wide">Per page:</span>
+          <label className="inline-flex items-center gap-1.5 shrink-0">
+            <span className="hidden xs:inline sm:inline text-[11px] uppercase tracking-wide">Per page:</span>
             <select
               value={size}
               disabled={isLoading}
@@ -95,10 +95,10 @@ export function Pagination({
         )}
       </div>
 
-      {/* Page Navigation Controls */}
+      {/* Single-Row Crisp Page Navigation Controls */}
       {safeTotalPages > 1 && (
         <nav
-          className="flex flex-wrap items-center justify-center gap-1.5"
+          className="flex items-center justify-center gap-1 sm:gap-1.5 flex-nowrap max-w-full overflow-x-auto py-0.5"
           aria-label={`${itemLabel} pagination`}
         >
           <Button
@@ -106,10 +106,11 @@ export function Pagination({
             size="sm"
             disabled={safePage === 0 || isLoading}
             onClick={() => handleSelectPage(safePage - 1)}
-            className="gap-1 min-h-[38px]"
+            aria-label="Previous page"
+            className="gap-1 h-9 min-w-9 px-2 sm:px-3 shrink-0"
           >
             <ChevronLeft className="w-4 h-4" />
-            <span>Prev</span>
+            <span className="hidden sm:inline">Prev</span>
           </Button>
 
           {startPage > 0 && (
@@ -119,11 +120,13 @@ export function Pagination({
                 size="sm"
                 disabled={isLoading}
                 onClick={() => handleSelectPage(0)}
-                className="min-h-[38px] min-w-[38px]"
+                className="h-9 min-w-9 px-2 shrink-0 text-xs"
               >
                 1
               </Button>
-              {startPage > 1 && <span className="px-1 text-[#94a3b8] text-xs">&hellip;</span>}
+              {startPage > 1 && (
+                <span className="px-0.5 text-[#94a3b8] text-xs shrink-0">&hellip;</span>
+              )}
             </>
           )}
 
@@ -134,7 +137,7 @@ export function Pagination({
               size="sm"
               disabled={isLoading}
               onClick={() => handleSelectPage(p)}
-              className="min-h-[38px] min-w-[38px]"
+              className="h-9 min-w-9 px-2 shrink-0 text-xs"
               aria-current={p === safePage ? 'page' : undefined}
             >
               {p + 1}
@@ -144,14 +147,14 @@ export function Pagination({
           {endPage < safeTotalPages - 1 && (
             <>
               {endPage < safeTotalPages - 2 && (
-                <span className="px-1 text-[#94a3b8] text-xs">&hellip;</span>
+                <span className="px-0.5 text-[#94a3b8] text-xs shrink-0">&hellip;</span>
               )}
               <Button
                 variant="secondary"
                 size="sm"
                 disabled={isLoading}
                 onClick={() => handleSelectPage(safeTotalPages - 1)}
-                className="min-h-[38px] min-w-[38px]"
+                className="h-9 min-w-9 px-2 shrink-0 text-xs"
               >
                 {safeTotalPages}
               </Button>
@@ -163,9 +166,10 @@ export function Pagination({
             size="sm"
             disabled={safePage >= safeTotalPages - 1 || isLoading}
             onClick={() => handleSelectPage(safePage + 1)}
-            className="gap-1 min-h-[38px]"
+            aria-label="Next page"
+            className="gap-1 h-9 min-w-9 px-2 sm:px-3 shrink-0"
           >
-            <span>Next</span>
+            <span className="hidden sm:inline">Next</span>
             <ChevronRight className="w-4 h-4" />
           </Button>
         </nav>
