@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Menu, RefreshCw, Bot, Wifi, WifiOff, LogOut, User } from 'lucide-react';
+import { Menu, RefreshCw, Wifi, WifiOff, LogOut, User } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { api } from '@/lib/api';
 
@@ -52,9 +52,11 @@ export function Header({
 
         {/* Mobile brand (shown on small screens) */}
         <div className="flex lg:hidden items-center shrink-0">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-[#3b82f6] to-[#8b5cf6] flex items-center justify-center text-white">
-            <Bot className="w-4 h-4" />
-          </div>
+          <img
+            src="/autobot-logo.png"
+            alt="AutoBot Logo"
+            className="w-7 h-7 rounded-lg object-cover border border-white/10"
+          />
         </div>
 
         <div className="min-w-0 flex-1">

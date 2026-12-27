@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { api } from '@/lib/api';
 import { useToast } from '@/components/ui/Toast';
-import { Bot, User, Mail, Lock, AlertCircle, UserPlus, Eye, EyeOff } from 'lucide-react';
+import { User, Mail, Lock, AlertCircle, UserPlus, Eye, EyeOff } from 'lucide-react';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -59,9 +59,11 @@ export default function RegisterPage() {
     <div className="min-h-screen flex items-center justify-center p-4 bg-[#0f172a] font-sans text-[#f8fafc]">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#3b82f6] to-[#8b5cf6] text-white flex items-center justify-center mx-auto shadow-lg shadow-blue-500/25">
-            <Bot className="w-7 h-7" />
-          </div>
+          <img
+            src="/autobot-logo.png"
+            alt="AutoBot Logo"
+            className="w-16 h-16 rounded-2xl object-cover mx-auto shadow-lg shadow-blue-500/25 border border-white/10"
+          />
           <h1 className="text-2xl font-bold bg-gradient-to-r from-[#60a5fa] to-[#c084fc] bg-clip-text text-transparent">
             Create Account
           </h1>

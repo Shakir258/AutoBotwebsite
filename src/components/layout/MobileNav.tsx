@@ -15,7 +15,6 @@ import {
   Cpu,
   Settings,
   X,
-  Bot,
   Wifi,
   WifiOff,
   LogOut,
@@ -74,9 +73,11 @@ export function MobileNav({ isOpen, onClose, isBackendOnline = false }: MobileNa
         {/* Drawer Header */}
         <div className="flex items-center justify-between px-6 h-16 border-b border-white/10">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#3b82f6] to-[#8b5cf6] flex items-center justify-center text-white">
-              <Bot className="w-5 h-5" />
-            </div>
+            <img
+              src="/autobot-logo.png"
+              alt="AutoBot Logo"
+              className="w-8 h-8 rounded-xl object-cover border border-white/10 shrink-0"
+            />
             <div>
               <span className="text-base font-bold bg-gradient-to-r from-[#60a5fa] to-[#c084fc] bg-clip-text text-transparent">
                 AutoBot

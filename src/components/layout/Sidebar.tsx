@@ -14,7 +14,6 @@ import {
   Sliders,
   Cpu,
   Settings,
-  Bot,
   RefreshCw,
   LogOut,
 } from 'lucide-react';
@@ -62,9 +61,11 @@ export function Sidebar({
     <aside className="hidden lg:flex flex-col w-[260px] h-full shrink-0 border-r border-white/10 bg-[#1e293b] text-[#f8fafc] z-20">
       {/* Brand Header */}
       <div className="flex items-center gap-3 px-6 h-16 border-b border-white/10">
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#3b82f6] to-[#8b5cf6] flex items-center justify-center text-white shadow-lg shadow-blue-500/20">
-          <Bot className="w-5 h-5" />
-        </div>
+        <img
+          src="/autobot-logo.png"
+          alt="AutoBot Logo"
+          className="w-9 h-9 rounded-xl object-cover shadow-lg shadow-blue-500/20 border border-white/10 shrink-0"
+        />
         <div>
           <span className="text-base font-bold bg-gradient-to-r from-[#60a5fa] to-[#c084fc] bg-clip-text text-transparent">
             AutoBot
