@@ -1,10 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Allow LAN access from local network (IP: 192.168.1.7) in development
+  // Allow LAN access from local network in development
   allowedDevOrigins: [
     'localhost:3000',
     'localhost',
+    '192.168.1.12:3000',
+    '192.168.1.12',
     '192.168.1.7:3000',
     '192.168.1.7',
     '127.0.0.1:3000',

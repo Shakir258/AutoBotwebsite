@@ -141,6 +141,8 @@ function ContactsPageContent() {
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isSavingContact, setIsSavingContact] = useState(false);
+  const [confirmSentPrompt, setConfirmSentPrompt] = useState<{ item: OutreachItem; channel: 'EMAIL' | 'WHATSAPP' } | null>(null);
+  const [isMarkingSent, setIsMarkingSent] = useState(false);
   const [newContact, setNewContact] = useState({
     name: '',
     companyName: '',
@@ -233,6 +235,32 @@ function ContactsPageContent() {
       fetchOutreach();
     } catch (err: unknown) {
       error('Update Failed', err instanceof Error ? err.message : 'Could not update outreach status');
+    }
+  };
+
+  const handleOutreachClick = (item: OutreachItem, channel: 'EMAIL' | 'WHATSAPP') => {
+    const alreadySent = channel === 'EMAIL' ? item.contact.emailSent : item.contact.whatsappSent;
+    if (!alreadySent) {
+      setConfirmSentPrompt({ item, channel });
+    }
+  };
+
+  const handleConfirmMarkSent = async () => {
+    if (!confirmSentPrompt) return;
+    setIsMarkingSent(true);
+    try {
+      const { item, channel } = confirmSentPrompt;
+      await api.updateContactStatus(item.contact.id, channel, true);
+      success(
+        `${channel === 'EMAIL' ? 'Email' : 'WhatsApp'} Marked as Sent`,
+        `${item.contact.name} updated to SENT.`
+      );
+      setConfirmSentPrompt(null);
+      fetchOutreach();
+    } catch (err: unknown) {
+      error('Update Failed', err instanceof Error ? err.message : 'Could not update outreach status');
+    } finally {
+      setIsMarkingSent(false);
     }
   };
 
@@ -386,18 +414,16 @@ function ContactsPageContent() {
                 <button
                   key={tab.key}
                   onClick={() => handleFilterChange(tab.key)}
-                  className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-lg text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap shrink-0 min-h-[38px] ${
-                    isActive
+                  className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-lg text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap shrink-0 min-h-[38px] ${isActive
                       ? 'text-white bg-[#3b82f6]/20 border-[#3b82f6]'
                       : 'text-[#94a3b8] bg-white/5 border-white/10 hover:text-white hover:bg-white/10'
-                  }`}
+                    }`}
                 >
                   <tab.icon className="w-3.5 h-3.5" />
                   <span>{tab.label}</span>
                   <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] ${
-                      isActive ? 'bg-[#3b82f6] text-white' : 'bg-white/10 text-[#cbd5e1]'
-                    }`}
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] ${isActive ? 'bg-[#3b82f6] text-white' : 'bg-white/10 text-[#cbd5e1]'
+                      }`}
                   >
                     {tab.count}
                   </span>
@@ -574,9 +600,8 @@ function ContactsPageContent() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* Email Channel */}
                     <div
-                      className={`rounded-lg p-3.5 sm:p-4 border border-white/10 flex flex-col justify-between gap-3 ${
-                        hasEmail ? 'bg-[#0f172a]/50' : 'bg-[#0f172a]/25 opacity-50'
-                      }`}
+                      className={`rounded-lg p-3.5 sm:p-4 border border-white/10 flex flex-col justify-between gap-3 ${hasEmail ? 'bg-[#0f172a]/50' : 'bg-[#0f172a]/25 opacity-50'
+                        }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-semibold uppercase tracking-wide text-[#60a5fa] inline-flex items-center gap-1.5">
@@ -593,6 +618,7 @@ function ContactsPageContent() {
                       {hasEmail ? (
                         <a
                           href={emailData.mailtoUrl}
+                          onClick={() => handleOutreachClick(item, 'EMAIL')}
                           className="contact-link text-sm font-medium break-all"
                         >
                           {emailData.email}
@@ -603,31 +629,33 @@ function ContactsPageContent() {
 
                       {hasEmail && (
                         <div className="flex items-center gap-2 flex-wrap">
-                          <a href={emailData.mailtoUrl} className="btn btn-primary btn-sm">
-                            <Send className="w-3.5 h-3.5" />
-                            <span>Send Email</span>
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleStatus(item, 'EMAIL')}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-all cursor-pointer min-h-[34px] ${
-                              c.emailSent
-                                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'
-                                : 'bg-white/10 border-white/10 text-[#94a3b8] hover:text-white hover:bg-white/15'
-                            }`}
-                          >
-                            {c.emailSent ? <Check className="w-3.5 h-3.5" /> : <Circle className="w-3.5 h-3.5" />}
-                            <span>{c.emailSent ? 'Email Sent' : 'Mark Sent'}</span>
-                          </button>
+                            <a
+                              href={emailData.mailtoUrl}
+                              onClick={() => handleOutreachClick(item, 'EMAIL')}
+                              className="btn btn-primary btn-sm"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                              <span>Send Email</span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(item, 'EMAIL')}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-all cursor-pointer min-h-[34px] ${c.emailSent
+                                  ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'
+                                  : 'bg-white/10 border-white/10 text-[#94a3b8] hover:text-white hover:bg-white/15'
+                                }`}
+                            >
+                              {c.emailSent ? <Check className="w-3.5 h-3.5" /> : <Circle className="w-3.5 h-3.5" />}
+                              <span>{c.emailSent ? 'Email Sent' : 'Mark Sent'}</span>
+                            </button>
                         </div>
                       )}
                     </div>
 
                     {/* WhatsApp Channel */}
                     <div
-                      className={`rounded-lg p-3.5 sm:p-4 border border-white/10 flex flex-col justify-between gap-3 ${
-                        hasPhone ? 'bg-[#0f172a]/50' : 'bg-[#0f172a]/25 opacity-50'
-                      }`}
+                      className={`rounded-lg p-3.5 sm:p-4 border border-white/10 flex flex-col justify-between gap-3 ${hasPhone ? 'bg-[#0f172a]/50' : 'bg-[#0f172a]/25 opacity-50'
+                        }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-semibold uppercase tracking-wide text-[#25d366] inline-flex items-center gap-1.5">
@@ -661,6 +689,7 @@ function ContactsPageContent() {
                                 href={waData.whatsappUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
+                                onClick={() => handleOutreachClick(item, 'WHATSAPP')}
                                 className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#25d366] hover:bg-[#1eb857] text-white min-h-[40px] sm:min-h-[34px] flex-1 sm:flex-none"
                               >
                                 <MessageSquare className="w-3.5 h-3.5" />
@@ -680,11 +709,10 @@ function ContactsPageContent() {
                             <button
                               type="button"
                               onClick={() => handleToggleStatus(item, 'WHATSAPP')}
-                              className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-all cursor-pointer min-h-[40px] sm:min-h-[34px] ${
-                                c.whatsappSent
+                              className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition-all cursor-pointer min-h-[40px] sm:min-h-[34px] ${c.whatsappSent
                                   ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'
                                   : 'bg-white/10 border-white/10 text-[#94a3b8] hover:text-white hover:bg-white/15'
-                              }`}
+                                }`}
                             >
                               {c.whatsappSent ? <Check className="w-3.5 h-3.5" /> : <Circle className="w-3.5 h-3.5" />}
                               <span>{c.whatsappSent ? 'WhatsApp Sent' : 'Mark Sent'}</span>
@@ -880,6 +908,81 @@ function ContactsPageContent() {
             <Button type="submit" variant="primary" size="sm" isLoading={isSavingContact}>Save Recruiter</Button>
           </div>
         </form>
+      </Modal>
+      {/* Mark as Sent Confirmation Popup */}
+      <Modal
+        isOpen={Boolean(confirmSentPrompt)}
+        onClose={() => {
+          if (!isMarkingSent) setConfirmSentPrompt(null);
+        }}
+        maxWidth="md"
+        title={
+          confirmSentPrompt?.channel === 'WHATSAPP'
+            ? 'Mark WhatsApp as Sent?'
+            : 'Mark Email as Sent?'
+        }
+        description={
+          confirmSentPrompt
+            ? `Confirm your outreach status for ${confirmSentPrompt.item.contact.name}`
+            : undefined
+        }
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={isMarkingSent}
+              onClick={() => setConfirmSentPrompt(null)}
+            >
+              Not Yet
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              isLoading={isMarkingSent}
+              onClick={handleConfirmMarkSent}
+              className={
+                confirmSentPrompt?.channel === 'WHATSAPP'
+                  ? 'gap-1.5 bg-[#25d366] hover:bg-[#1eb857] border-transparent text-white'
+                  : 'gap-1.5'
+              }
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>Yes, Mark as Sent</span>
+            </Button>
+          </>
+        }
+      >
+        {confirmSentPrompt && (
+          <div className="space-y-3 text-sm text-[#cbd5e1]">
+            <p>
+              Did you send the{' '}
+              <strong
+                className={
+                  confirmSentPrompt.channel === 'WHATSAPP'
+                    ? 'text-[#25d366]'
+                    : 'text-[#60a5fa]'
+                }
+              >
+                {confirmSentPrompt.channel === 'WHATSAPP' ? 'WhatsApp' : 'Email'}
+              </strong>{' '}
+              message to{' '}
+              <strong className="text-[#f8fafc]">
+                {confirmSentPrompt.item.contact.name}
+              </strong>
+              {confirmSentPrompt.item.contact.company?.name
+                ? ` (${confirmSentPrompt.item.contact.company.name})`
+                : ''}
+              ?
+            </p>
+            <p className="text-xs text-[#94a3b8]">
+              Clicking &ldquo;Yes, Mark as Sent&rdquo; will update this contact&apos;s badge to{' '}
+              <span className="text-emerald-400 font-semibold">SENT</span> and log it in your outreach history.
+            </p>
+          </div>
+        )}
       </Modal>
     </AppLayout>
   );
