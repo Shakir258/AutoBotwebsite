@@ -502,6 +502,7 @@ function ContactsPageContent() {
                         <div className="flex items-center gap-2 flex-wrap mb-1 min-w-0 max-w-full">
                           <Link
                             href={`/contacts/${c.id}`}
+                            prefetch={false}
                             className="text-sm sm:text-base font-semibold text-[#f8fafc] hover:text-[#60a5fa] transition-colors break-words max-w-full"
                           >
                             {c.name}
@@ -588,7 +589,7 @@ function ContactsPageContent() {
                         {item.ignored ? <RotateCcw className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                         <span>{item.ignored ? 'Restore' : 'Ignore'}</span>
                       </Button>
-                      <Link href={`/contacts/${c.id}`}>
+                      <Link href={`/contacts/${c.id}`} prefetch={false}>
                         <Button variant="secondary" size="sm" title="View Full History">
                           <History className="w-3.5 h-3.5" />
                         </Button>
@@ -772,7 +773,7 @@ function ContactsPageContent() {
                   </a>
                 )}
                 {postModalItem.jobId && (
-                  <Link href={`/jobs/${postModalItem.jobId}`}>
+                  <Link href={`/jobs/${postModalItem.jobId}`} prefetch={false}>
                     <Button variant="secondary" size="sm" className="gap-1.5">
                       <Briefcase className="w-3.5 h-3.5" />
                       <span>View Job Record</span>

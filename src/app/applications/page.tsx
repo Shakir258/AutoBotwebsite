@@ -232,6 +232,7 @@ export default function ApplicationsPage() {
 
                     <Link
                       href={`/jobs/${job.id}`}
+                      prefetch={false}
                       className="text-base font-semibold text-[#f8fafc] hover:text-[#60a5fa] transition-colors block"
                     >
                       {job.title}
@@ -258,7 +259,7 @@ export default function ApplicationsPage() {
                       </a>
                     )}
 
-                    <Link href={`/jobs/${job.id}`}>
+                    <Link href={`/jobs/${job.id}`} prefetch={false}>
                       <Button variant="outline" size="sm" className="text-xs">
                         Details
                       </Button>

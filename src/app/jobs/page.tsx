@@ -254,6 +254,7 @@ export default function JobsPage() {
                           <td className="p-4">
                             <Link
                               href={`/jobs/${job.id}`}
+                              prefetch={false}
                               className="font-semibold text-[#f8fafc] hover:text-[#3b82f6] line-clamp-1"
                             >
                               {job.title}
@@ -289,7 +290,7 @@ export default function JobsPage() {
                           </td>
                           <td className="p-4 text-zinc-400">{formatDate(job.discoveredAt)}</td>
                           <td className="p-4 text-right space-x-2">
-                            <Link href={`/jobs/${job.id}`}>
+                            <Link href={`/jobs/${job.id}`} prefetch={false}>
                               <Button variant="outline" size="sm" className="text-xs px-2.5 py-1">
                                 Details
                               </Button>

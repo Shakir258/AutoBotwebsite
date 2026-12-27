@@ -103,6 +103,7 @@ export function JobCard({ job, onJobUpdated }: JobCardProps) {
           <div>
             <Link
               href={`/jobs/${currentJob.id}`}
+              prefetch={false}
               className="text-base font-semibold text-[#f8fafc] hover:text-[#3b82f6] transition-colors line-clamp-1"
             >
               {currentJob.title}
@@ -213,7 +214,7 @@ export function JobCard({ job, onJobUpdated }: JobCardProps) {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <Link href={`/jobs/${currentJob.id}`}>
+            <Link href={`/jobs/${currentJob.id}`} prefetch={false}>
               <Button variant="secondary" size="sm" className="text-xs px-3 py-1">
                 Details
               </Button>

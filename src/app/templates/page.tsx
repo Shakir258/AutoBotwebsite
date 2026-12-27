@@ -253,7 +253,7 @@ export default function TemplatesPage() {
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </Button>
-                        <Link href={`/templates/${template.id}/edit`}>
+                        <Link href={`/templates/${template.id}/edit`} prefetch={false}>
                           <Button
                             size="sm"
                             variant="secondary"

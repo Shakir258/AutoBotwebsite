@@ -149,6 +149,7 @@ export default function CompaniesPage() {
                       <td className="px-4 py-3 font-semibold text-[#f8fafc]">
                         <Link
                           href={`/companies/${c.id}`}
+                          prefetch={false}
                           className="text-[#60a5fa] hover:underline"
                         >
                           {c.name}
@@ -191,7 +192,7 @@ export default function CompaniesPage() {
                         {c.updatedAt ? formatDate(c.updatedAt) : c.createdAt ? formatDate(c.createdAt) : '-'}
                       </td>
                       <td className="px-4 py-3">
-                        <Link href={`/companies/${c.id}`}>
+                        <Link href={`/companies/${c.id}`} prefetch={false}>
                           <Button variant="outline" size="sm" className="gap-1.5 text-xs">
                             <Eye className="w-3.5 h-3.5" />
                             <span>View Profile</span>

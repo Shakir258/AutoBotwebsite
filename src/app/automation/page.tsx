@@ -223,7 +223,7 @@ console.log(await res.json());`;
                           <span className={statusBadge(r.status)}>{r.status}</span>
                         </td>
                         <td className="px-4 py-2.5">
-                          <Link href={`/automation/runs/${r.id}`}>
+                          <Link href={`/automation/runs/${r.id}`} prefetch={false}>
                             <Button variant="outline" size="sm" className="gap-1.5 text-xs">
                               <FileText className="w-3.5 h-3.5" />
                               <span>View Logs</span>
