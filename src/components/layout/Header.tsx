@@ -1,10 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Menu, RefreshCw, Wifi, WifiOff, LogOut, User } from 'lucide-react';
+import React from 'react';
+import { Menu, RefreshCw } from 'lucide-react';
 import { Button } from '../ui/Button';
-import { api } from '@/lib/api';
 
 interface HeaderProps {
   title?: string;
@@ -25,18 +23,11 @@ export function Header({
   onRefresh,
   isRefreshing = false,
 }: HeaderProps) {
-  const router = useRouter();
-  const [currentUser, setCurrentUser] = useState<{ username: string; role: string; fullName?: string } | null>(null);
-
-  useEffect(() => {
-    api.getMe().then((u) => setCurrentUser(u)).catch(() => {});
-  }, []);
-
-  const handleLogout = async () => {
-    await api.logout();
-    router.push('/login');
-    router.refresh();
-  };
+  const statusTitle = isCheckingHealth
+    ? 'Checking database connection...'
+    : isBackendOnline
+    ? 'Database Connected'
+    : 'Database Disconnected';
 
   return (
     <header className="shrink-0 z-30 flex items-center justify-between gap-2 h-16 px-3 sm:px-4 md:px-8 border-b border-white/10 bg-[#0f172a]/85 backdrop-blur-md w-full max-w-full overflow-hidden">
@@ -73,71 +64,37 @@ export function Header({
         </div>
       </div>
 
-      {/* Right side: Actions & Status */}
-      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-        {/* Connection status pill */}
-        <div
-          className={`hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border ${
-            isCheckingHealth
-              ? 'bg-white/5 text-[#94a3b8] border-white/10'
-              : isBackendOnline
-              ? 'badge-green'
-              : 'badge-red'
-          }`}
+      {/* Right side: DB status dot + Refresh icon only */}
+      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <span
+          title={statusTitle}
+          aria-label={statusTitle}
+          className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/5 border border-white/10"
         >
-          {isCheckingHealth ? (
-            <>
-              <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#94a3b8]" />
-              <span>Checking Database...</span>
-            </>
-          ) : isBackendOnline ? (
-            <>
-              <Wifi className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Database Connected</span>
-            </>
-          ) : (
-            <>
-              <WifiOff className="w-3.5 h-3.5 text-rose-400" />
-              <span>Database Disconnected</span>
-            </>
-          )}
-        </div>
+          <span
+            className={`w-2.5 h-2.5 rounded-full ${
+              isCheckingHealth
+                ? 'bg-slate-400 animate-pulse'
+                : isBackendOnline
+                ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)]'
+                : 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.75)]'
+            }`}
+          />
+        </span>
 
-        {/* Refresh Action */}
         {onRefresh && (
           <Button
             variant="outline"
-            size="sm"
+            size="icon"
             onClick={onRefresh}
-            isLoading={isRefreshing}
-            className="hidden sm:inline-flex bg-white/5 border-white/10 text-white hover:bg-white/10"
-            title="Refresh current data from database"
+            disabled={isRefreshing}
+            className="w-9 h-9 bg-white/5 border-white/10 text-white hover:bg-white/10"
+            title="Refresh"
+            aria-label="Refresh"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
+            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           </Button>
         )}
-
-        {/* Current user & Sign Out */}
-        {currentUser && (
-          <div className="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs text-[#f8fafc]">
-            <User className="w-3.5 h-3.5 text-[#3b82f6]" />
-            <span className="max-w-[120px] truncate">{currentUser.fullName || currentUser.username}</span>
-            <span className="badge badge-blue text-[10px]">
-              {currentUser.role === 'ROLE_ADMIN' ? 'ADMIN' : 'USER'}
-            </span>
-          </div>
-        )}
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={handleLogout}
-          className="text-xs text-[#94a3b8] hover:text-rose-400 hover:bg-rose-500/10 gap-1"
-          title="Sign Out"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Sign Out</span>
-        </Button>
       </div>
     </header>
   );
