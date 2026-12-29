@@ -39,6 +39,8 @@ import {
   Circle,
   UserX,
   Copy,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 
 interface OutreachItem {
@@ -856,6 +858,7 @@ function ContactsPageContent() {
       <Modal
         isOpen={Boolean(postModalItem)}
         onClose={() => setPostModalItem(null)}
+        contentClassName="px-0 py-2 flex flex-col overflow-hidden"
         description={
           postModalItem ? (
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#94a3b8]">
@@ -885,32 +888,62 @@ function ContactsPageContent() {
           ) : undefined
         }
       >
-        {postModalItem && (
-          <div className="space-y-4">
-            <div>
-              <label className="block text-[11px] font-semibold text-[#94a3b8] uppercase mb-1.5">Actual Post Content</label>
-              <div className="whitespace-pre-wrap bg-[#0f172a]/70 border border-white/10 rounded-lg p-3.5 text-xs leading-relaxed max-h-80 overflow-y-auto text-[#f8fafc]">
-                {postModalItem.postContent || 'No linked job post content found for this recruiter.'}
+        {postModalItem && (() => {
+          const currentIndex = items.findIndex((entry) => entry.contact.id === postModalItem.contact.id);
+          const hasPrev = currentIndex > 0;
+          const hasNext = currentIndex >= 0 && currentIndex < items.length - 1;
+          return (
+            <div className="flex flex-col min-h-0 gap-2">
+              <div className="flex flex-col min-h-0">
+                <div className="flex items-center justify-between gap-2 px-3 mb-1.5">
+                  <label className="text-[11px] font-semibold text-[#94a3b8] uppercase">Actual Post Content</label>
+                  <Button
+                    variant={postModalItem.ignored ? 'secondary' : 'danger'}
+                    size="sm"
+                    className="gap-1.5"
+                    onClick={async () => {
+                      const target = postModalItem;
+                      const nextItem = hasNext ? items[currentIndex + 1] : null;
+                      await handleToggleIgnore(target);
+                      setPostModalItem(nextItem);
+                    }}
+                  >
+                    {postModalItem.ignored ? <RotateCcw className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    <span>{postModalItem.ignored ? 'Restore' : 'Ignore Post'}</span>
+                  </Button>
+                </div>
+                <div className="whitespace-pre-wrap bg-[#0f172a]/70 border-y border-white/10 px-3 py-2.5 text-xs leading-relaxed max-h-[48vh] overflow-y-auto text-[#f8fafc]">
+                  {postModalItem.postContent || 'No linked job post content found for this recruiter.'}
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2 px-3 pt-2 border-t border-white/10 flex-wrap shrink-0">
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={!hasPrev}
+                    className="gap-1"
+                    onClick={() => hasPrev && setPostModalItem(items[currentIndex - 1])}
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>Prev</span>
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={!hasNext}
+                    className="gap-1"
+                    onClick={() => hasNext && setPostModalItem(items[currentIndex + 1])}
+                  >
+                    <span>Next</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+                <Button variant="secondary" size="sm" onClick={() => setPostModalItem(null)}>Close</Button>
               </div>
             </div>
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10 flex-wrap">
-              <Button
-                variant={postModalItem.ignored ? 'secondary' : 'danger'}
-                size="sm"
-                className="gap-1.5"
-                onClick={async () => {
-                  const target = postModalItem;
-                  await handleToggleIgnore(target);
-                  setPostModalItem(null);
-                }}
-              >
-                {postModalItem.ignored ? <RotateCcw className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                <span>{postModalItem.ignored ? 'Restore' : 'Ignore Post'}</span>
-              </Button>
-              <Button variant="secondary" size="sm" onClick={() => setPostModalItem(null)}>Close</Button>
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </Modal>
 
       {/* Preview / Copy Modal */}

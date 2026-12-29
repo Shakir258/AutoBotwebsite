@@ -12,6 +12,7 @@ interface ModalProps {
   children: React.ReactNode;
   footer?: React.ReactNode;
   headerActions?: React.ReactNode;
+  contentClassName?: string;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 }
 
@@ -23,6 +24,7 @@ export function Modal({
   children,
   footer,
   headerActions,
+  contentClassName,
   maxWidth = 'lg',
 }: ModalProps) {
   useEffect(() => {
@@ -67,8 +69,8 @@ export function Modal({
         {/* Header */}
         <div
           className={cn(
-            'flex p-4 sm:p-5 border-b border-white/10 min-w-0',
-            headerActions ? 'flex-col gap-3' : 'items-start justify-between gap-3'
+            'flex border-b border-white/10 min-w-0',
+            headerActions ? 'flex-col gap-2 px-4 py-3' : 'items-start justify-between gap-3 p-4 sm:p-5'
           )}
         >
           {(title || description) && (
@@ -94,7 +96,7 @@ export function Modal({
         </div>
 
         {/* Content */}
-        <div className="p-4 sm:p-5 overflow-y-auto min-w-0">{children}</div>
+        <div className={cn('p-4 sm:p-5 overflow-y-auto min-w-0', contentClassName)}>{children}</div>
 
         {/* Footer */}
         {footer && (
