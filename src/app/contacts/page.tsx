@@ -223,16 +223,122 @@ function ContactsPageContent() {
     return { body, whatsappUrl, phone, waDigits };
   };
 
+  const hasValidField = (val?: string | null) => {
+    const t = val?.trim() || '';
+    return t.length > 0 && t !== '-';
+  };
+
+  const isPendingOutreach = (c: { email?: string | null; phone?: string | null; emailSent?: boolean; whatsappSent?: boolean }) =>
+    (hasValidField(c.email) && !c.emailSent) || (hasValidField(c.phone) && !c.whatsappSent);
+
+  const matchesActiveFilter = (
+    c: { email?: string | null; phone?: string | null; emailSent?: boolean; whatsappSent?: boolean },
+    ignored: boolean
+  ) => {
+    if (activeFilter === 'ignored') return ignored;
+    if (ignored) return false;
+    if (activeFilter === 'pending') return isPendingOutreach(c);
+    if (activeFilter === 'email_sent') return Boolean(c.emailSent);
+    if (activeFilter === 'whatsapp_sent') return Boolean(c.whatsappSent);
+    return true;
+  };
+
+  const applyLocalStatusUpdate = (item: OutreachItem, channel: 'EMAIL' | 'WHATSAPP', nextSent: boolean) => {
+    const prevContact = item.contact;
+    const prevPending = !item.ignored && isPendingOutreach(prevContact);
+    const updatedContact =
+      channel === 'EMAIL'
+        ? { ...prevContact, emailSent: nextSent }
+        : { ...prevContact, whatsappSent: nextSent };
+    const nextPending = !item.ignored && isPendingOutreach(updatedContact);
+    const stillVisible = matchesActiveFilter(updatedContact, item.ignored);
+
+    setItems((prev) =>
+      stillVisible
+        ? prev.map((entry) =>
+            entry.contact.id === item.contact.id ? { ...entry, contact: updatedContact } : entry
+          )
+        : prev.filter((entry) => entry.contact.id !== item.contact.id)
+    );
+
+    if (!item.ignored) {
+      setCounts((prev) => ({
+        ...prev,
+        pending: Math.max(0, prev.pending + (nextPending ? 1 : 0) - (prevPending ? 1 : 0)),
+        emailSent:
+          channel === 'EMAIL'
+            ? Math.max(0, prev.emailSent + (nextSent ? 1 : -1))
+            : prev.emailSent,
+        whatsappSent:
+          channel === 'WHATSAPP'
+            ? Math.max(0, prev.whatsappSent + (nextSent ? 1 : -1))
+            : prev.whatsappSent,
+      }));
+    }
+
+    if (!stillVisible) {
+      setPagination((prev) => {
+        const nextTotal = Math.max(0, prev.totalElements - 1);
+        return {
+          ...prev,
+          totalElements: nextTotal,
+          totalPages: Math.max(1, Math.ceil(nextTotal / Math.max(1, prev.size))),
+          numberOfElements: Math.max(0, prev.numberOfElements - 1),
+        };
+      });
+    }
+  };
+
+  const applyLocalIgnoreUpdate = (item: OutreachItem, nextIgnored: boolean) => {
+    const prevPending = !item.ignored && isPendingOutreach(item.contact);
+    const nextPending = !nextIgnored && isPendingOutreach(item.contact);
+    const stillVisible = matchesActiveFilter(item.contact, nextIgnored);
+
+    setItems((prev) =>
+      stillVisible
+        ? prev.map((entry) =>
+            entry.contact.id === item.contact.id
+              ? { ...entry, ignored: nextIgnored, ignoredAt: nextIgnored ? new Date().toISOString() : null }
+              : entry
+          )
+        : prev.filter((entry) => entry.contact.id !== item.contact.id)
+    );
+
+    setCounts((prev) => ({
+      total: Math.max(0, prev.total + (nextIgnored ? -1 : 1)),
+      pending: Math.max(0, prev.pending + (nextPending ? 1 : 0) - (prevPending ? 1 : 0)),
+      emailSent: item.contact.emailSent
+        ? Math.max(0, prev.emailSent + (nextIgnored ? -1 : 1))
+        : prev.emailSent,
+      whatsappSent: item.contact.whatsappSent
+        ? Math.max(0, prev.whatsappSent + (nextIgnored ? -1 : 1))
+        : prev.whatsappSent,
+      ignored: Math.max(0, prev.ignored + (nextIgnored ? 1 : -1)),
+    }));
+
+    if (!stillVisible) {
+      setPagination((prev) => {
+        const nextTotal = Math.max(0, prev.totalElements - 1);
+        return {
+          ...prev,
+          totalElements: nextTotal,
+          totalPages: Math.max(1, Math.ceil(nextTotal / Math.max(1, prev.size))),
+          numberOfElements: Math.max(0, prev.numberOfElements - 1),
+        };
+      });
+    }
+  };
+
   const handleToggleStatus = async (item: OutreachItem, channel: 'EMAIL' | 'WHATSAPP') => {
     const currentSent = channel === 'EMAIL' ? item.contact.emailSent : item.contact.whatsappSent;
     const nextSent = !currentSent;
     try {
       await api.updateContactStatus(item.contact.id, channel, nextSent);
+      applyLocalStatusUpdate(item, channel, nextSent);
       success(
         `${channel === 'EMAIL' ? 'Email' : 'WhatsApp'} Updated`,
         `${item.contact.name} marked as ${nextSent ? 'SENT' : 'NOT SENT'}`
       );
-      fetchOutreach();
     } catch (err: unknown) {
       error('Update Failed', err instanceof Error ? err.message : 'Could not update outreach status');
     }
@@ -251,12 +357,12 @@ function ContactsPageContent() {
     try {
       const { item, channel } = confirmSentPrompt;
       await api.updateContactStatus(item.contact.id, channel, true);
+      applyLocalStatusUpdate(item, channel, true);
       success(
         `${channel === 'EMAIL' ? 'Email' : 'WhatsApp'} Marked as Sent`,
         `${item.contact.name} updated to SENT.`
       );
       setConfirmSentPrompt(null);
-      fetchOutreach();
     } catch (err: unknown) {
       error('Update Failed', err instanceof Error ? err.message : 'Could not update outreach status');
     } finally {
@@ -268,11 +374,11 @@ function ContactsPageContent() {
     const nextIgnored = !item.ignored;
     try {
       await api.toggleContactIgnore(item.contact.id, nextIgnored);
+      applyLocalIgnoreUpdate(item, nextIgnored);
       success(
         nextIgnored ? 'Moved to Ignored' : 'Restored',
         `${item.contact.name} ${nextIgnored ? 'moved to Ignored tab.' : 'restored to outreach directory.'}`
       );
-      fetchOutreach();
     } catch (err: unknown) {
       error('Action Failed', err instanceof Error ? err.message : 'Could not update ignored status');
     }

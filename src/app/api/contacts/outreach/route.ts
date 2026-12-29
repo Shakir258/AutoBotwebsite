@@ -20,7 +20,10 @@ export async function GET(request: NextRequest) {
     const size = Math.min(100, Math.max(1, parseInt(searchParams.get('size') || '20', 10) || 20));
     const offset = page * size;
 
-    const hasContact = `((contacts.email IS NOT NULL AND trim(contacts.email) <> '' AND trim(contacts.email) <> '-') OR (contacts.phone IS NOT NULL AND trim(contacts.phone) <> '' AND trim(contacts.phone) <> '-'))`;
+    const hasEmail = `(contacts.email IS NOT NULL AND trim(contacts.email) <> '' AND trim(contacts.email) <> '-')`;
+    const hasPhone = `(contacts.phone IS NOT NULL AND trim(contacts.phone) <> '' AND trim(contacts.phone) <> '-')`;
+    const hasContact = `(${hasEmail} OR ${hasPhone})`;
+    const isPending = `((${hasEmail} AND coalesce(contacts.email_sent, false) = false) OR (${hasPhone} AND coalesce(contacts.whatsapp_sent, false) = false))`;
 
     const conditions: string[] = [hasContact];
     const params: any[] = [];
@@ -37,7 +40,7 @@ export async function GET(request: NextRequest) {
     } else {
       conditions.push(`coalesce(contacts.ignored, false) = false`);
       if (filter === 'pending') {
-        conditions.push(`coalesce(contacts.email_sent, false) = false AND coalesce(contacts.whatsapp_sent, false) = false`);
+        conditions.push(isPending);
       } else if (filter === 'email_sent') {
         conditions.push(`coalesce(contacts.email_sent, false) = true`);
       } else if (filter === 'whatsapp_sent') {
@@ -105,7 +108,7 @@ export async function GET(request: NextRequest) {
       query<any>(
         `SELECT
            count(*) FILTER (WHERE coalesce(contacts.ignored, false) = false AND ${hasContact}) as total_count,
-           count(*) FILTER (WHERE coalesce(contacts.ignored, false) = false AND ${hasContact} AND coalesce(contacts.email_sent, false) = false AND coalesce(contacts.whatsapp_sent, false) = false) as pending_count,
+           count(*) FILTER (WHERE coalesce(contacts.ignored, false) = false AND ${hasContact} AND ${isPending}) as pending_count,
            count(*) FILTER (WHERE coalesce(contacts.ignored, false) = false AND ${hasContact} AND coalesce(contacts.email_sent, false) = true) as email_sent_count,
            count(*) FILTER (WHERE coalesce(contacts.ignored, false) = false AND ${hasContact} AND coalesce(contacts.whatsapp_sent, false) = true) as whatsapp_sent_count,
            count(*) FILTER (WHERE coalesce(contacts.ignored, false) = true AND ${hasContact}) as ignored_count
