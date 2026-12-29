@@ -856,37 +856,57 @@ function ContactsPageContent() {
       <Modal
         isOpen={Boolean(postModalItem)}
         onClose={() => setPostModalItem(null)}
-        title={postModalItem?.postTitle || `Post Details — ${postModalItem?.contact.name || ''}`}
-      >
-        {postModalItem && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap gap-3 text-xs text-[#94a3b8] pb-3 border-b border-white/10">
+        description={
+          postModalItem ? (
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#94a3b8]">
               {postModalItem.contact.company?.name && <span>Company: <strong className="text-[#f8fafc]">{postModalItem.contact.company.name}</strong></span>}
               {postModalItem.postDate && <span>Posted: <strong className="text-[#f8fafc]">{formatDate(postModalItem.postDate)}</strong></span>}
             </div>
+          ) : undefined
+        }
+        headerActions={
+          postModalItem && (postModalItem.postUrl || postModalItem.jobId) ? (
+            <>
+              {postModalItem.postUrl && (
+                <a href={postModalItem.postUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Open Original Post</span>
+                </a>
+              )}
+              {postModalItem.jobId && (
+                <Link href={`/jobs/${postModalItem.jobId}`} prefetch={false}>
+                  <Button variant="secondary" size="sm" className="gap-1.5">
+                    <Briefcase className="w-3.5 h-3.5" />
+                    <span>View Job Record</span>
+                  </Button>
+                </Link>
+              )}
+            </>
+          ) : undefined
+        }
+      >
+        {postModalItem && (
+          <div className="space-y-4">
             <div>
               <label className="block text-[11px] font-semibold text-[#94a3b8] uppercase mb-1.5">Actual Post Content</label>
               <div className="whitespace-pre-wrap bg-[#0f172a]/70 border border-white/10 rounded-lg p-3.5 text-xs leading-relaxed max-h-80 overflow-y-auto text-[#f8fafc]">
                 {postModalItem.postContent || 'No linked job post content found for this recruiter.'}
               </div>
             </div>
-            <div className="flex items-center justify-between gap-2 pt-3 border-t border-white/10 flex-wrap">
-              <div className="flex items-center gap-2">
-                {postModalItem.postUrl && (
-                  <a href={postModalItem.postUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>Open Original Post</span>
-                  </a>
-                )}
-                {postModalItem.jobId && (
-                  <Link href={`/jobs/${postModalItem.jobId}`} prefetch={false}>
-                    <Button variant="secondary" size="sm" className="gap-1.5">
-                      <Briefcase className="w-3.5 h-3.5" />
-                      <span>View Job Record</span>
-                    </Button>
-                  </Link>
-                )}
-              </div>
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10 flex-wrap">
+              <Button
+                variant={postModalItem.ignored ? 'secondary' : 'danger'}
+                size="sm"
+                className="gap-1.5"
+                onClick={async () => {
+                  const target = postModalItem;
+                  await handleToggleIgnore(target);
+                  setPostModalItem(null);
+                }}
+              >
+                {postModalItem.ignored ? <RotateCcw className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                <span>{postModalItem.ignored ? 'Restore' : 'Ignore Post'}</span>
+              </Button>
               <Button variant="secondary" size="sm" onClick={() => setPostModalItem(null)}>Close</Button>
             </div>
           </div>

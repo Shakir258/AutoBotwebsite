@@ -7,10 +7,11 @@ import { cn } from '@/lib/utils';
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
-  title: string;
-  description?: string;
+  title?: string;
+  description?: React.ReactNode;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  headerActions?: React.ReactNode;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 }
 
@@ -21,6 +22,7 @@ export function Modal({
   description,
   children,
   footer,
+  headerActions,
   maxWidth = 'lg',
 }: ModalProps) {
   useEffect(() => {
@@ -63,19 +65,32 @@ export function Modal({
         )}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-white/10 min-w-0">
-          <div className="min-w-0">
-            <h3 className="text-base sm:text-lg font-semibold text-[#f8fafc] break-words">{title}</h3>
-            {description && (
-              <p className="text-xs text-[#94a3b8] mt-0.5 break-words">{description}</p>
-            )}
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-[#94a3b8] hover:text-white hover:bg-white/5 transition-colors shrink-0"
-          >
-            <X className="w-5 h-5" />
-          </button>
+        <div
+          className={cn(
+            'flex p-4 sm:p-5 border-b border-white/10 min-w-0',
+            headerActions ? 'flex-col gap-3' : 'items-start justify-between gap-3'
+          )}
+        >
+          {(title || description) && (
+            <div className="min-w-0">
+              {title && (
+                <h3 className="text-base sm:text-lg font-semibold text-[#f8fafc] break-words">{title}</h3>
+              )}
+              {description && (
+                <div className="text-xs text-[#94a3b8] mt-0.5 break-words">{description}</div>
+              )}
+            </div>
+          )}
+          {headerActions ? (
+            <div className="flex items-center gap-2 flex-wrap">{headerActions}</div>
+          ) : (
+            <button
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-[#94a3b8] hover:text-white hover:bg-white/5 transition-colors shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
 
         {/* Content */}
