@@ -58,6 +58,7 @@ export async function POST(request: NextRequest) {
     const user = String(body.user || '').trim();
     const fromName = String(body.fromName || '').trim();
     const attachResume = Boolean(body.attachResume);
+    const showDirectButton = body.showDirectButton !== false;
     const password = typeof body.password === 'string' ? body.password.trim() : '';
 
     if (!host) {
@@ -87,6 +88,12 @@ export async function POST(request: NextRequest) {
       SMTP_KEYS.ATTACH_RESUME,
       attachResume ? 'true' : 'false',
       'Auto-attach default PDF resume on direct email send'
+    );
+    await upsertUserSetting(
+      userId,
+      SMTP_KEYS.SHOW_DIRECT_BTN,
+      showDirectButton ? 'true' : 'false',
+      'Show or hide Send Direct button on Contacts page'
     );
 
     if (password) {

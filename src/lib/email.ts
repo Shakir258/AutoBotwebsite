@@ -10,6 +10,7 @@ export const SMTP_KEYS = {
   PASS_ENC: 'SMTP_PASS_ENC',
   FROM_NAME: 'SMTP_FROM_NAME',
   ATTACH_RESUME: 'SMTP_ATTACH_RESUME',
+  SHOW_DIRECT_BTN: 'SMTP_SHOW_DIRECT_BTN',
 } as const;
 
 export interface PublicSmtpConfig {
@@ -18,6 +19,7 @@ export interface PublicSmtpConfig {
   user: string;
   fromName: string;
   attachResume: boolean;
+  showDirectButton: boolean;
   hasPassword: boolean;
   configured: boolean;
 }
@@ -92,6 +94,7 @@ export async function getPublicUserSmtpConfig(userId: number): Promise<PublicSmt
   const user = (map.get(SMTP_KEYS.USER) || '').trim();
   const fromName = (map.get(SMTP_KEYS.FROM_NAME) || '').trim();
   const attachResume = map.get(SMTP_KEYS.ATTACH_RESUME) === 'true';
+  const showDirectButton = map.get(SMTP_KEYS.SHOW_DIRECT_BTN) !== 'false';
   const hasPassword = Boolean(map.get(SMTP_KEYS.PASS_ENC));
   return {
     host,
@@ -99,6 +102,7 @@ export async function getPublicUserSmtpConfig(userId: number): Promise<PublicSmt
     user,
     fromName,
     attachResume,
+    showDirectButton,
     hasPassword,
     configured: Boolean(host && port && user && hasPassword),
   };
@@ -130,6 +134,7 @@ async function getInternalUserSmtpConfig(userId: number): Promise<InternalSmtpCo
     user,
     fromName,
     attachResume,
+    showDirectButton: map.get(SMTP_KEYS.SHOW_DIRECT_BTN) !== 'false',
     hasPassword: true,
     configured: true,
     password,

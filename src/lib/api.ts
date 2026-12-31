@@ -336,6 +336,7 @@ export const api = {
     user: string;
     fromName: string;
     attachResume: boolean;
+    showDirectButton: boolean;
     hasPassword: boolean;
     configured: boolean;
   }> {
@@ -349,12 +350,14 @@ export const api = {
     password?: string;
     fromName?: string;
     attachResume?: boolean;
+    showDirectButton?: boolean;
   }): Promise<{
     host: string;
     port: number;
     user: string;
     fromName: string;
     attachResume: boolean;
+    showDirectButton: boolean;
     hasPassword: boolean;
     configured: boolean;
   }> {

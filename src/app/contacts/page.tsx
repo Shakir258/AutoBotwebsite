@@ -146,6 +146,7 @@ function ContactsPageContent() {
   const [confirmSentPrompt, setConfirmSentPrompt] = useState<{ item: OutreachItem; channel: 'EMAIL' | 'WHATSAPP' } | null>(null);
   const [isMarkingSent, setIsMarkingSent] = useState(false);
   const [smtpConfigured, setSmtpConfigured] = useState<boolean>(false);
+  const [showDirectButton, setShowDirectButton] = useState<boolean>(true);
   const [sendingDirectId, setSendingDirectId] = useState<number | null>(null);
   const [newContact, setNewContact] = useState({
     name: '',
@@ -187,8 +188,14 @@ function ContactsPageContent() {
 
   useEffect(() => {
     api.getEmailSettings()
-      .then((cfg) => setSmtpConfigured(Boolean(cfg?.configured)))
-      .catch(() => setSmtpConfigured(false));
+      .then((cfg) => {
+        setSmtpConfigured(Boolean(cfg?.configured));
+        setShowDirectButton(cfg?.showDirectButton !== false);
+      })
+      .catch(() => {
+        setSmtpConfigured(false);
+        setShowDirectButton(true);
+      });
   }, []);
 
   const handleFilterChange = (f: typeof activeFilter) => {
@@ -817,23 +824,25 @@ function ContactsPageContent() {
 
                       {hasEmail && (
                         <div className="flex items-center gap-2 flex-wrap">
-                            <Button
-                              type="button"
-                              variant="primary"
-                              size="sm"
-                              isLoading={sendingDirectId === c.id}
-                              disabled={c.doNotContact || sendingDirectId === c.id}
-                              onClick={() => handleSendDirectEmail(item)}
-                              title={smtpConfigured ? 'Send formatted HTML email directly from your Gmail' : 'Configure Gmail App Password in Settings to enable 1-click send'}
-                              className="gap-1.5"
-                            >
-                              <Send className="w-3.5 h-3.5" />
-                              <span>{smtpConfigured ? 'Send Direct' : 'Send Email (Setup)'}</span>
-                            </Button>
+                            {showDirectButton && (
+                              <Button
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                isLoading={sendingDirectId === c.id}
+                                disabled={c.doNotContact || sendingDirectId === c.id}
+                                onClick={() => handleSendDirectEmail(item)}
+                                title={smtpConfigured ? 'Send formatted HTML email directly from your Gmail' : 'Configure Gmail App Password in Settings to enable 1-click send'}
+                                className="gap-1.5"
+                              >
+                                <Send className="w-3.5 h-3.5" />
+                                <span>{smtpConfigured ? 'Send Direct' : 'Send Email (Setup)'}</span>
+                              </Button>
+                            )}
                             <a
                               href={emailData.mailtoUrl}
                               onClick={() => handleOutreachClick(item, 'EMAIL')}
-                              className="btn btn-secondary btn-sm"
+                              className={showDirectButton ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm'}
                               title="Open in default mail app (plain text)"
                             >
                               <Mail className="w-3.5 h-3.5" />

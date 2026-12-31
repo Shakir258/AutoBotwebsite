@@ -55,6 +55,7 @@ export default function SettingsPage() {
     host: 'smtp.gmail.com',
     port: 465,
     attachResume: false,
+    showDirectButton: true,
     hasPassword: false,
     configured: false,
   });
@@ -85,6 +86,7 @@ export default function SettingsPage() {
           host: emailData.host || 'smtp.gmail.com',
           port: emailData.port || 465,
           attachResume: Boolean(emailData.attachResume),
+          showDirectButton: emailData.showDirectButton !== false,
           hasPassword: Boolean(emailData.hasPassword),
           configured: Boolean(emailData.configured),
         });
@@ -133,6 +135,7 @@ export default function SettingsPage() {
         password: smtpForm.password || undefined,
         fromName: smtpForm.fromName,
         attachResume: smtpForm.attachResume,
+        showDirectButton: smtpForm.showDirectButton,
       });
       setSmtpForm((prev) => ({
         ...prev,
@@ -388,6 +391,20 @@ export default function SettingsPage() {
               <span className="text-xs text-[#f8fafc]">
                 <span className="font-semibold">Auto-attach default PDF resume</span>
                 <span className="block text-[11px] text-[#94a3b8]">Attaches your active resume automatically when the PDF exists on server disk.</span>
+              </span>
+            </label>
+
+            {/* Show / Hide Send Direct Button Toggle */}
+            <label className="flex items-center gap-3 p-3 rounded-lg bg-[#0f172a]/70 border border-white/10 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={smtpForm.showDirectButton}
+                onChange={(e) => setSmtpForm((prev) => ({ ...prev, showDirectButton: e.target.checked }))}
+                className="w-4 h-4 rounded text-[#3b82f6] bg-[#1e293b] border-white/20 focus:ring-[#3b82f6] cursor-pointer"
+              />
+              <span className="text-xs text-[#f8fafc]">
+                <span className="font-semibold">Show &ldquo;Send Direct&rdquo; button on Contacts page</span>
+                <span className="block text-[11px] text-[#94a3b8]">Turn off to hide the 1-click SMTP button and only show Mail App / Mark Sent.</span>
               </span>
             </label>
 
