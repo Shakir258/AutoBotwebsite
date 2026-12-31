@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
-import { Save, FileText, Database, Info } from 'lucide-react';
+import { Save, FileText, Database, Info, Mail, Eye, EyeOff, Send, ChevronDown, ChevronUp, ShieldCheck } from 'lucide-react';
 
 interface CandidateProfileForm {
   id: number | null;
@@ -47,12 +47,29 @@ export default function SettingsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
+  // Per-User Email (SMTP / Gmail App Password) State
+  const [smtpForm, setSmtpForm] = useState({
+    fromName: '',
+    user: '',
+    password: '',
+    host: 'smtp.gmail.com',
+    port: 465,
+    attachResume: false,
+    hasPassword: false,
+    configured: false,
+  });
+  const [showSmtpPassword, setShowSmtpPassword] = useState(false);
+  const [showAdvancedSmtp, setShowAdvancedSmtp] = useState(false);
+  const [isSavingSmtp, setIsSavingSmtp] = useState(false);
+  const [isTestingSmtp, setIsTestingSmtp] = useState(false);
+
   const fetchSettings = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [profileData, resumesData] = await Promise.all([
+      const [profileData, resumesData, emailData] = await Promise.all([
         api.getCandidateProfile(),
         api.getResumes().catch(() => []),
+        api.getEmailSettings().catch(() => null),
       ]);
       setForm({
         ...emptyForm,
@@ -60,6 +77,18 @@ export default function SettingsPage() {
         totalExperienceYears: profileData?.totalExperienceYears ?? 0,
       });
       setResumes(resumesData);
+      if (emailData) {
+        setSmtpForm({
+          fromName: emailData.fromName || profileData?.fullName || '',
+          user: emailData.user || '',
+          password: '',
+          host: emailData.host || 'smtp.gmail.com',
+          port: emailData.port || 465,
+          attachResume: Boolean(emailData.attachResume),
+          hasPassword: Boolean(emailData.hasPassword),
+          configured: Boolean(emailData.configured),
+        });
+      }
     } catch (err: unknown) {
       error('Load Failed', err instanceof Error ? err.message : 'Failed to load settings');
     } finally {
@@ -91,6 +120,43 @@ export default function SettingsPage() {
 
   const updateField = (field: keyof CandidateProfileForm, value: string | number) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleSaveSmtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSavingSmtp(true);
+    try {
+      const saved = await api.saveEmailSettings({
+        host: smtpForm.host,
+        port: Number(smtpForm.port) || 465,
+        user: smtpForm.user,
+        password: smtpForm.password || undefined,
+        fromName: smtpForm.fromName,
+        attachResume: smtpForm.attachResume,
+      });
+      setSmtpForm((prev) => ({
+        ...prev,
+        ...saved,
+        password: '',
+      }));
+      success('Email Settings Saved', 'Your personal SMTP credentials were encrypted and saved.');
+    } catch (err: unknown) {
+      error('Save Failed', err instanceof Error ? err.message : 'Could not save email settings');
+    } finally {
+      setIsSavingSmtp(false);
+    }
+  };
+
+  const handleTestSmtp = async () => {
+    setIsTestingSmtp(true);
+    try {
+      const res = await api.testEmailSettings(true);
+      success('Test Email Sent', res.message);
+    } catch (err: unknown) {
+      error('SMTP Test Failed', err instanceof Error ? err.message : 'Could not send test email');
+    } finally {
+      setIsTestingSmtp(false);
+    }
   };
 
   return (
@@ -233,6 +299,151 @@ export default function SettingsPage() {
               <Save className="w-4 h-4" />
               <span>Update Profile</span>
             </Button>
+          </form>
+        </Card>
+
+        {/* Per-User Email (SMTP / Gmail) Card */}
+        <Card className="lg:col-span-2 lg:order-3 p-4 sm:p-6 border-white/10 min-w-0 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-[#f8fafc] flex items-center gap-2">
+                <Mail className="w-5 h-5 text-[#3b82f6]" />
+                <span>Email (SMTP / Gmail)</span>
+              </h2>
+              <p className="text-xs text-[#94a3b8] mt-0.5">
+                Configure your own Gmail App Password to send rich HTML outreach emails directly in 1 click.
+              </p>
+            </div>
+            <span className={smtpForm.configured ? 'badge badge-green self-start sm:self-auto' : 'badge badge-yellow self-start sm:self-auto'}>
+              {smtpForm.configured ? 'Configured' : 'Not Configured'}
+            </span>
+          </div>
+
+          <form onSubmit={handleSaveSmtp} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs text-[#94a3b8] mb-1.5">Sender Display Name</label>
+                <input
+                  type="text"
+                  value={smtpForm.fromName}
+                  onChange={(e) => setSmtpForm((prev) => ({ ...prev, fromName: e.target.value }))}
+                  placeholder="e.g. Aasif Saifi"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-base sm:text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[#94a3b8] mb-1.5">Gmail / SMTP Email *</label>
+                <input
+                  type="email"
+                  required
+                  value={smtpForm.user}
+                  onChange={(e) => setSmtpForm((prev) => ({ ...prev, user: e.target.value }))}
+                  placeholder="you@gmail.com"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-base sm:text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#94a3b8] mb-1.5">
+                App Password {smtpForm.hasPassword ? '(Encrypted & Saved)' : '*'}
+              </label>
+              <div className="relative">
+                <input
+                  type={showSmtpPassword ? 'text' : 'password'}
+                  required={!smtpForm.hasPassword}
+                  value={smtpForm.password}
+                  onChange={(e) => setSmtpForm((prev) => ({ ...prev, password: e.target.value }))}
+                  placeholder={smtpForm.hasPassword ? '•••••••••••• (leave blank to keep saved password)' : 'Enter 16-character Gmail App Password'}
+                  autoComplete="new-password"
+                  className="w-full px-3.5 py-2.5 pr-11 rounded-lg bg-[#0f172a] border border-white/10 text-base sm:text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowSmtpPassword((prev) => !prev)}
+                  aria-label={showSmtpPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-[#64748b] hover:text-[#f8fafc] transition-colors cursor-pointer"
+                >
+                  {showSmtpPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2 p-3 rounded-lg bg-[#0f172a]/70 border border-white/10 text-[11px] text-[#94a3b8]">
+              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <p className="leading-relaxed">
+                Stored encrypted with <strong className="text-[#f8fafc]">AES-256-GCM</strong> — isolated strictly to your account. For Gmail, go to{' '}
+                <strong className="text-[#cbd5e1]">Google Account → Security → 2-Step Verification → App passwords</strong> and generate a free 16-character password.
+              </p>
+            </div>
+
+            {/* Auto-attach Resume Toggle */}
+            <label className="flex items-center gap-3 p-3 rounded-lg bg-[#0f172a]/70 border border-white/10 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={smtpForm.attachResume}
+                onChange={(e) => setSmtpForm((prev) => ({ ...prev, attachResume: e.target.checked }))}
+                className="w-4 h-4 rounded text-[#3b82f6] bg-[#1e293b] border-white/20 focus:ring-[#3b82f6] cursor-pointer"
+              />
+              <span className="text-xs text-[#f8fafc]">
+                <span className="font-semibold">Auto-attach default PDF resume</span>
+                <span className="block text-[11px] text-[#94a3b8]">Attaches your active resume automatically when the PDF exists on server disk.</span>
+              </span>
+            </label>
+
+            {/* Collapsible Advanced SMTP */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowAdvancedSmtp((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 text-xs text-[#94a3b8] hover:text-[#f8fafc] transition-colors cursor-pointer"
+              >
+                {showAdvancedSmtp ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                <span>Advanced SMTP Settings</span>
+              </button>
+              {showAdvancedSmtp && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">
+                  <div>
+                    <label className="block text-xs text-[#94a3b8] mb-1.5">SMTP Host</label>
+                    <input
+                      type="text"
+                      value={smtpForm.host}
+                      onChange={(e) => setSmtpForm((prev) => ({ ...prev, host: e.target.value }))}
+                      placeholder="smtp.gmail.com"
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-base sm:text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-[#94a3b8] mb-1.5">SMTP Port</label>
+                    <input
+                      type="number"
+                      value={smtpForm.port}
+                      onChange={(e) => setSmtpForm((prev) => ({ ...prev, port: Number(e.target.value) || 465 }))}
+                      placeholder="465"
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-[#0f172a] border border-white/10 text-base sm:text-sm text-[#f8fafc] focus:outline-none focus:border-[#3b82f6]"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-2">
+              <Button type="submit" variant="primary" isLoading={isSavingSmtp} className="gap-2">
+                <Save className="w-4 h-4" />
+                <span>Save Email Settings</span>
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={!smtpForm.configured || isTestingSmtp}
+                isLoading={isTestingSmtp}
+                onClick={handleTestSmtp}
+                className="gap-2"
+              >
+                <Send className="w-4 h-4" />
+                <span>Send Test Email</span>
+              </Button>
+            </div>
           </form>
         </Card>
 

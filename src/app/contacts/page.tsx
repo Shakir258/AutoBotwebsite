@@ -145,6 +145,8 @@ function ContactsPageContent() {
   const [isSavingContact, setIsSavingContact] = useState(false);
   const [confirmSentPrompt, setConfirmSentPrompt] = useState<{ item: OutreachItem; channel: 'EMAIL' | 'WHATSAPP' } | null>(null);
   const [isMarkingSent, setIsMarkingSent] = useState(false);
+  const [smtpConfigured, setSmtpConfigured] = useState<boolean>(false);
+  const [sendingDirectId, setSendingDirectId] = useState<number | null>(null);
   const [newContact, setNewContact] = useState({
     name: '',
     companyName: '',
@@ -183,6 +185,12 @@ function ContactsPageContent() {
     fetchOutreach();
   }, [fetchOutreach]);
 
+  useEffect(() => {
+    api.getEmailSettings()
+      .then((cfg) => setSmtpConfigured(Boolean(cfg?.configured)))
+      .catch(() => setSmtpConfigured(false));
+  }, []);
+
   const handleFilterChange = (f: typeof activeFilter) => {
     setActiveFilter(f);
     setPage(0);
@@ -200,6 +208,25 @@ function ContactsPageContent() {
     setPage(0);
   };
 
+  const isHtmlText = (text: string) => /<[a-z][\s\S]*>/i.test(text || '');
+
+  const stripHtmlTags = (html: string) =>
+    html
+      .replace(/<style[\s\S]*?<\/style>/gi, '')
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|tr|li|h[1-6])>/gi, '\n')
+      .replace(/<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, '$2 ($1)')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;/gi, "'")
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+
   const getEmailData = (item: OutreachItem) => {
     const rawSub =
       activeEmailTemplate?.subject ||
@@ -209,9 +236,61 @@ function ContactsPageContent() {
       'Hi ${{RECRUITER_NAME}},\n\nI hope you are doing well!\n\nI came across your profile and would love to explore opportunities at ${{COMPANY_NAME}}.\n\nBest regards,\nCandidate';
     const subject = resolveVars(rawSub, item, candidateProfile, activeResume?.title);
     const body = resolveVars(rawBody, item, candidateProfile, activeResume?.title);
+    const isHtml = isHtmlText(body);
+    const plainBody = isHtml ? stripHtmlTags(body) : body;
     const email = item.contact.email?.trim() || '';
-    const mailtoUrl = email && email !== '-' ? buildMailtoLink(email, subject, body) : '';
-    return { subject, body, mailtoUrl, email };
+    const mailtoUrl = email && email !== '-' ? buildMailtoLink(email, subject, plainBody) : '';
+    return { subject, body, plainBody, isHtml, mailtoUrl, email };
+  };
+
+  const handleSendDirectEmail = async (item: OutreachItem) => {
+    const emailData = getEmailData(item);
+    if (!emailData.email) return;
+
+    if (!smtpConfigured) {
+      error('Email Not Configured', 'Please add your Gmail App Password in Settings first.');
+      return;
+    }
+
+    setSendingDirectId(item.contact.id);
+    try {
+      const res = await api.sendDirectContactEmail(item.contact.id, {
+        to: emailData.email,
+        subject: emailData.subject,
+        body: emailData.body,
+        templateId: activeEmailTemplate?.id ?? null,
+        jobId: item.jobId ?? null,
+      });
+      applyLocalStatusUpdate(item, 'EMAIL', true);
+      success(
+        'Email Sent Directly',
+        `${emailData.email} sent from ${res.from}${res.attachedResume ? ' (with resume)' : ''}.`
+      );
+    } catch (err: unknown) {
+      error('Direct Send Failed', err instanceof Error ? err.message : 'Could not send email');
+    } finally {
+      setSendingDirectId(null);
+    }
+  };
+
+  const handleCopyFormattedHtml = async (html: string, plainText: string) => {
+    try {
+      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([plainText], { type: 'text/plain' }),
+          }),
+        ]);
+      } else {
+        await navigator.clipboard.writeText(html);
+      }
+      setCopiedField('Formatted HTML');
+      setTimeout(() => setCopiedField(null), 1800);
+      success('Styled HTML Copied', 'Paste (Ctrl+V) directly into Gmail Compose.');
+    } catch {
+      handleCopy('Email Body', html);
+    }
   };
 
   const getWhatsappData = (item: OutreachItem) => {
@@ -738,13 +817,27 @@ function ContactsPageContent() {
 
                       {hasEmail && (
                         <div className="flex items-center gap-2 flex-wrap">
+                            <Button
+                              type="button"
+                              variant="primary"
+                              size="sm"
+                              isLoading={sendingDirectId === c.id}
+                              disabled={c.doNotContact || sendingDirectId === c.id}
+                              onClick={() => handleSendDirectEmail(item)}
+                              title={smtpConfigured ? 'Send formatted HTML email directly from your Gmail' : 'Configure Gmail App Password in Settings to enable 1-click send'}
+                              className="gap-1.5"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                              <span>{smtpConfigured ? 'Send Direct' : 'Send Email (Setup)'}</span>
+                            </Button>
                             <a
                               href={emailData.mailtoUrl}
                               onClick={() => handleOutreachClick(item, 'EMAIL')}
-                              className="btn btn-primary btn-sm"
+                              className="btn btn-secondary btn-sm"
+                              title="Open in default mail app (plain text)"
                             >
-                              <Send className="w-3.5 h-3.5" />
-                              <span>Send Email</span>
+                              <Mail className="w-3.5 h-3.5" />
+                              <span>Mail App</span>
                             </a>
                             <button
                               type="button"
@@ -995,14 +1088,37 @@ function ContactsPageContent() {
                     <input readOnly value={emailData.subject} className="w-full px-3 py-2 rounded-lg bg-[#0f172a] border border-white/10 text-xs text-[#f8fafc]" />
                   </div>
                   <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-[11px] font-semibold text-[#94a3b8]">MESSAGE BODY</label>
-                      <button type="button" onClick={() => handleCopy('Email Body', emailData.body)} className="text-[11px] text-[#60a5fa] hover:underline inline-flex items-center gap-1 cursor-pointer">
-                        {copiedField === 'Email Body' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                        Copy Body
-                      </button>
+                    <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+                      <label className="text-[11px] font-semibold text-[#94a3b8]">
+                        {emailData.isHtml ? 'HTML MESSAGE PREVIEW' : 'MESSAGE BODY'}
+                      </label>
+                      <div className="flex items-center gap-3">
+                        {emailData.isHtml && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyFormattedHtml(emailData.body, emailData.plainBody)}
+                            className="text-[11px] text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            {copiedField === 'Formatted HTML' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                            Copy Styled HTML
+                          </button>
+                        )}
+                        <button type="button" onClick={() => handleCopy('Email Body', emailData.body)} className="text-[11px] text-[#60a5fa] hover:underline inline-flex items-center gap-1 cursor-pointer">
+                          {copiedField === 'Email Body' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                          {emailData.isHtml ? 'Copy Raw HTML' : 'Copy Body'}
+                        </button>
+                      </div>
                     </div>
-                    <textarea readOnly rows={8} value={emailData.body} className="w-full px-3 py-2 rounded-lg bg-[#0f172a] border border-white/10 text-xs text-[#f8fafc]" />
+                    {emailData.isHtml ? (
+                      <iframe
+                        title="Contact Email HTML Preview"
+                        srcDoc={`<!doctype html><html><head><meta charset="utf-8"/><style>body{margin:0;padding:12px;background:#ffffff;color:#1e293b;font-family:Arial,Helvetica,sans-serif;font-size:14px;}</style></head><body>${emailData.body}</body></html>`}
+                        sandbox=""
+                        className="w-full min-h-[240px] rounded-lg border border-white/10 bg-white"
+                      />
+                    ) : (
+                      <textarea readOnly rows={8} value={emailData.body} className="w-full px-3 py-2 rounded-lg bg-[#0f172a] border border-white/10 text-xs text-[#f8fafc]" />
+                    )}
                   </div>
                 </div>
               ) : (

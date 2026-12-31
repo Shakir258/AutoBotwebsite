@@ -329,6 +329,77 @@ export const api = {
     return request<any[]>('settings/resumes');
   },
 
+  // Per-User Email (SMTP / Gmail App Password) Settings
+  async getEmailSettings(): Promise<{
+    host: string;
+    port: number;
+    user: string;
+    fromName: string;
+    attachResume: boolean;
+    hasPassword: boolean;
+    configured: boolean;
+  }> {
+    return request('settings/email');
+  },
+
+  async saveEmailSettings(payload: {
+    host: string;
+    port: number;
+    user: string;
+    password?: string;
+    fromName?: string;
+    attachResume?: boolean;
+  }): Promise<{
+    host: string;
+    port: number;
+    user: string;
+    fromName: string;
+    attachResume: boolean;
+    hasPassword: boolean;
+    configured: boolean;
+  }> {
+    return request('settings/email', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async testEmailSettings(sendTestMail = true): Promise<{
+    success: boolean;
+    verified: boolean;
+    to: string;
+    messageId?: string | null;
+    message: string;
+  }> {
+    return request('settings/email/test', {
+      method: 'POST',
+      body: JSON.stringify({ sendTestMail }),
+    });
+  },
+
+  async sendDirectContactEmail(
+    contactId: number,
+    payload: {
+      to: string;
+      subject: string;
+      body: string;
+      templateId?: number | null;
+      jobId?: number | null;
+      attachResume?: boolean;
+    }
+  ): Promise<{
+    success: boolean;
+    messageId: string;
+    from: string;
+    to: string;
+    attachedResume: boolean;
+  }> {
+    return request(`contacts/${contactId}/send-email`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
   // Automation Runs & Audit Logs (read from shared PostgreSQL DB)
   async getAutomationRuns(limit = 30): Promise<{ runs: any[]; auditLogs: any[] }> {
     return request<{ runs: any[]; auditLogs: any[] }>(`automation/runs?limit=${limit}`);
